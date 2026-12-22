@@ -176,7 +176,10 @@ export async function pullInbox(): Promise<ActionResult> {
     if (await isDemo(ws)) return no("A practice company has no real inbox. Write an email yourself instead.");
     if (!allowed(`pull:${ws}`, 6, 60_000)) return no("Wait a minute before checking the inbox again.");
     const mail = await (await import("@/server/gateway/inbound")).pullInbox(ws), e = await engine();
-    for (const m of mail) await e.ingestMessage(ws, m);
+    // One email that cannot be filed must not keep the others out.
+    let bad = 0;
+    for (const m of mail) await e.ingestMessage(ws, m).catch((err) => { bad++; console.error("[pullInbox]", err); });
+    if (bad) return no(`${bad} of ${mail.length} new ${mail.length === 1 ? "email" : "emails"} could not be read. The rest are in.`);
     return yes(mail.length ? `${mail.length} new ${mail.length === 1 ? "email" : "emails"} received.` : "No new email.");
   });
 }
