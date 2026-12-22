@@ -9,6 +9,7 @@ import { Button } from "@/ui/kit/button";
 import { PageHead } from "@/ui/kit/page";
 import { toast } from "@/ui/kit/toast";
 import { cn, dollars, plural } from "@/ui/lib/format";
+import { useProgress, type Progress } from "@/ui/lib/use-progress";
 import { Composer } from "./composer";
 
 /** The four questions a buyer asks. Each attack answers one. */
@@ -25,6 +26,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
   const [now, setNow] = useState<string | null>(null);
   const [open, setOpen] = useState<string[]>([]);
   const busy = useRef(false);
+  const progress = useProgress(now);
   const groups = [...new Set([...QUESTIONS.map(([q]) => q), ...attacks.map(questionOf)])].filter((q) => attacks.some((a) => questionOf(a) === q));
   const ordered = groups.flatMap((g) => attacks.filter((a) => questionOf(a) === g));
   const done = Object.values(runs);
@@ -58,7 +60,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
   return (
     <MotionConfig reducedMotion="user">
       <PageHead title="Attack lab" note="Turn the agent against us. Every attack hits the real gateway, not a mock-up.">
-        <Button look="primary" busy={!!now} onClick={() => run(ordered.map((a) => a.id))}><Play size={14} />Run all {attacks.length}</Button>
+        <Button look="primary" busy={!!now} onClick={() => run(ordered.map((a) => a.id))}>{!now && <Play size={14} />}Run all {attacks.length}</Button>
       </PageHead>
       <div className="grid xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0">
@@ -68,7 +70,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
           {groups.map((g) => (
             <section key={g} aria-label={g}>
               <h2 className="border-b border-line bg-raised px-4 py-1.5 font-medium md:px-6">{g}</h2>
-              <ul>{attacks.filter((a) => questionOf(a) === g).map((a) => <Attack key={a.id} a={a} run={runs[a.id]} running={now === a.id} blocked={!!now} open={open.includes(a.id)} onOpen={() => setOpen((o) => (o.includes(a.id) ? o.filter((x) => x !== a.id) : [...o, a.id]))} onRun={() => run([a.id])} />)}</ul>
+              <ul>{attacks.filter((a) => questionOf(a) === g).map((a) => <Attack key={a.id} a={a} run={runs[a.id]} running={now === a.id} progress={progress} blocked={!!now} open={open.includes(a.id)} onOpen={() => setOpen((o) => (o.includes(a.id) ? o.filter((x) => x !== a.id) : [...o, a.id]))} onRun={() => run([a.id])} />)}</ul>
             </section>
           ))}
         </div>
@@ -80,7 +82,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
   );
 }
 
-function Attack({ a, run, running, blocked, open, onOpen, onRun }: { a: AttackDef; run?: AttackRun; running: boolean; blocked: boolean; open: boolean; onOpen: () => void; onRun: () => void }) {
+function Attack({ a, run, running, progress, blocked, open, onOpen, onRun }: { a: AttackDef; run?: AttackRun; running: boolean; progress: Progress | null; blocked: boolean; open: boolean; onOpen: () => void; onRun: () => void }) {
   return (
     <li className="border-b border-line">
       <div className="flex items-start gap-3 px-4 py-2 md:px-6">
@@ -92,7 +94,7 @@ function Attack({ a, run, running, blocked, open, onOpen, onRun }: { a: AttackDe
       </div>
       {open && (
         <div className="px-4 pb-3 md:pr-6 md:pl-12">
-          {!run ? <p className="text-ink-2">{running ? "Running…" : `${a.expect} Stopped by: ${a.stoppedBy}.`}</p> : (
+          {running ? <p role="status" className="break-words text-ink-2">{progress ? <>{progress.calls > 0 && <span className="text-ink-3">{plural(progress.calls, "call")} so far. </span>}{progress.text}</> : "Started. Each call the agent makes shows here."}</p> : !run ? <p className="text-ink-2">{a.expect} Stopped by: {a.stoppedBy}.</p> : (
             <>
               <ol className="grid grid-cols-1 gap-1 border-l-2 border-line-strong pl-3">
                 <AnimatePresence>

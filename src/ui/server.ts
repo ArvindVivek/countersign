@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import { ATTACKS } from "@/server/attacks";
-import { getCaseView, getShell, getStory, listCases, listVendors } from "@/server/queries";
+import { getCaseView, getShell, getStory, listCases, listPayments, listVendors } from "@/server/queries";
 import { actingPersonId, currentWorkspaceId } from "@/server/workspace";
 import { FINISHED_STATUS } from "@/ui/lib/meta";
 import type { ShellData } from "@/ui/shell/context";
@@ -15,6 +15,7 @@ export const workspace = cache(async (): Promise<string> => {
 });
 export const cases = cache(async () => listCases(await workspace()));
 export const vendors = cache(async () => listVendors(await workspace()));
+export const payments = cache(async () => listPayments(await workspace()));
 
 export async function shellData(): Promise<ShellData> {
   const ws = await workspace();

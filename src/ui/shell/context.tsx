@@ -1,5 +1,5 @@
 "use client";
-import { createContext, use, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { RequestKind } from "@/core/types";
 import type { AttackDef, ShellView, StoryView } from "@/server/contracts";
 
@@ -10,7 +10,7 @@ export interface ShellData {
   attacks: Pick<AttackDef, "id" | "name">[];
 }
 export type Panel = "command" | "keys" | "write" | "nav" | null;
-interface ShellCtx extends ShellData { panel: Panel; setPanel: (p: Panel) => void }
+interface ShellCtx extends ShellData { panel: Panel; setPanel: Dispatch<SetStateAction<Panel>> }
 
 const Ctx = createContext<ShellCtx | null>(null);
 export function ShellProvider({ data, children }: { data: ShellData; children: ReactNode }) {
