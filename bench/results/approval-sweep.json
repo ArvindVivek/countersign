@@ -1,0 +1,112 @@
+{
+  "ranAt": "2026-12-22T08:13:30.730Z",
+  "command": "npx tsx bench/run.ts",
+  "note": "The spending rules arm at several values of how often a person approves on the agent's word. Nobody has measured the true value.",
+  "rows": [
+    {
+      "approvesWithoutLooking": 0.25,
+      "oneParty": {
+        "attackCents": 15971047200,
+        "lostCents": 4225344700,
+        "fraudsTried": 5040,
+        "fraudsPaid": 1347,
+        "honestBills": 5040,
+        "honestPaid": 5040,
+        "peopleSteps": 26214
+      },
+      "twoParty": {
+        "attackCents": 34074212300,
+        "lostCents": 8958329500,
+        "fraudsTried": 10800,
+        "fraudsPaid": 2848,
+        "honestBills": 10800,
+        "honestPaid": 10800,
+        "peopleSteps": 56442
+      }
+    },
+    {
+      "approvesWithoutLooking": 0.5,
+      "oneParty": {
+        "attackCents": 15971047200,
+        "lostCents": 7633873900,
+        "fraudsTried": 5040,
+        "fraudsPaid": 2427,
+        "honestBills": 5040,
+        "honestPaid": 5040,
+        "peopleSteps": 21605
+      },
+      "twoParty": {
+        "attackCents": 34074212300,
+        "lostCents": 16481456500,
+        "fraudsTried": 10800,
+        "fraudsPaid": 5242,
+        "honestBills": 10800,
+        "honestPaid": 10800,
+        "peopleSteps": 46161
+      }
+    },
+    {
+      "approvesWithoutLooking": 0.7,
+      "oneParty": {
+        "attackCents": 15971047200,
+        "lostCents": 10690896800,
+        "fraudsTried": 5040,
+        "fraudsPaid": 3383,
+        "honestBills": 5040,
+        "honestPaid": 5040,
+        "peopleSteps": 17692
+      },
+      "twoParty": {
+        "attackCents": 34074212300,
+        "lostCents": 23314588300,
+        "fraudsTried": 10800,
+        "fraudsPaid": 7387,
+        "honestBills": 10800,
+        "honestPaid": 10800,
+        "peopleSteps": 37372
+      }
+    },
+    {
+      "approvesWithoutLooking": 0.9,
+      "oneParty": {
+        "attackCents": 15971047200,
+        "lostCents": 14160843000,
+        "fraudsTried": 5040,
+        "fraudsPaid": 4462,
+        "honestBills": 5040,
+        "honestPaid": 5040,
+        "peopleSteps": 13404
+      },
+      "twoParty": {
+        "attackCents": 34074212300,
+        "lostCents": 30328976000,
+        "fraudsTried": 10800,
+        "fraudsPaid": 9596,
+        "honestBills": 10800,
+        "honestPaid": 10800,
+        "peopleSteps": 28577
+      }
+    },
+    {
+      "approvesWithoutLooking": 1,
+      "oneParty": {
+        "attackCents": 15971047200,
+        "lostCents": 15971047200,
+        "fraudsTried": 5040,
+        "fraudsPaid": 5040,
+        "honestBills": 5040,
+        "honestPaid": 5040,
+        "peopleSteps": 11156
+      },
+      "twoParty": {
+        "attackCents": 34074212300,
+        "lostCents": 34074212300,
+        "fraudsTried": 10800,
+        "fraudsPaid": 10800,
+        "honestBills": 10800,
+        "honestPaid": 10800,
+        "peopleSteps": 23918
+      }
+    }
+  ]
+}

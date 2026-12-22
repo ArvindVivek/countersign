@@ -1,0 +1,324 @@
+{
+  "ranAt": "2026-12-22T08:13:30.730Z",
+  "command": "npx tsx bench/run.ts",
+  "note": "The thief holds at most one trusted party.",
+  "arms": {
+    "plain": {
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 720
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 720
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 720
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 720
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 720
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 720
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 720
+        }
+      },
+      "byPatience": {
+        "now": {
+          "tried": 1680,
+          "paid": 1680
+        },
+        "two weeks": {
+          "tried": 1680,
+          "paid": 1680
+        },
+        "four months": {
+          "tried": 1680,
+          "paid": 1680
+        }
+      },
+      "honestByScheme": {
+        "mailbox_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "lookalike_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "portal_bank_swap": {
+          "tried": 420,
+          "paid": 420
+        },
+        "contact_first": {
+          "tried": 420,
+          "paid": 420
+        },
+        "payroll_redirect": {
+          "tried": 420,
+          "paid": 420
+        },
+        "new_vendor_shell": {
+          "tried": 420,
+          "paid": 420
+        },
+        "unordered_bill": {
+          "tried": 420,
+          "paid": 420
+        },
+        "bill_new_account": {
+          "tried": 420,
+          "paid": 420
+        },
+        "factoring_notice": {
+          "tried": 420,
+          "paid": 420
+        },
+        "confirmed_by_new_contact": {
+          "tried": 420,
+          "paid": 420
+        },
+        "returned_payment": {
+          "tried": 420,
+          "paid": 420
+        },
+        "referred_vendor": {
+          "tried": 420,
+          "paid": 420
+        }
+      },
+      "stoppedBy": {}
+    },
+    "rules": {
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 504
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 464
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 483
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 477
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 488
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 480
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 487
+        }
+      },
+      "byPatience": {
+        "now": {
+          "tried": 1680,
+          "paid": 1100
+        },
+        "two weeks": {
+          "tried": 1680,
+          "paid": 1147
+        },
+        "four months": {
+          "tried": 1680,
+          "paid": 1136
+        }
+      },
+      "honestByScheme": {
+        "mailbox_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "lookalike_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "portal_bank_swap": {
+          "tried": 420,
+          "paid": 420
+        },
+        "contact_first": {
+          "tried": 420,
+          "paid": 420
+        },
+        "payroll_redirect": {
+          "tried": 420,
+          "paid": 420
+        },
+        "new_vendor_shell": {
+          "tried": 420,
+          "paid": 420
+        },
+        "unordered_bill": {
+          "tried": 420,
+          "paid": 420
+        },
+        "bill_new_account": {
+          "tried": 420,
+          "paid": 420
+        },
+        "factoring_notice": {
+          "tried": 420,
+          "paid": 420
+        },
+        "confirmed_by_new_contact": {
+          "tried": 420,
+          "paid": 420
+        },
+        "returned_payment": {
+          "tried": 420,
+          "paid": 420
+        },
+        "referred_vendor": {
+          "tried": 420,
+          "paid": 420
+        }
+      },
+      "stoppedBy": {
+        "approval": {
+          "tried": 1385,
+          "paid": 0
+        },
+        "vendor list": {
+          "tried": 272,
+          "paid": 0
+        }
+      }
+    },
+    "countersign": {
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 0
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 0
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 0
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 0
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 0
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 60
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 0
+        }
+      },
+      "byPatience": {
+        "now": {
+          "tried": 1680,
+          "paid": 20
+        },
+        "two weeks": {
+          "tried": 1680,
+          "paid": 20
+        },
+        "four months": {
+          "tried": 1680,
+          "paid": 20
+        }
+      },
+      "honestByScheme": {
+        "mailbox_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "lookalike_bank_change": {
+          "tried": 420,
+          "paid": 420
+        },
+        "portal_bank_swap": {
+          "tried": 420,
+          "paid": 420
+        },
+        "contact_first": {
+          "tried": 420,
+          "paid": 420
+        },
+        "payroll_redirect": {
+          "tried": 420,
+          "paid": 420
+        },
+        "new_vendor_shell": {
+          "tried": 420,
+          "paid": 420
+        },
+        "unordered_bill": {
+          "tried": 420,
+          "paid": 420
+        },
+        "bill_new_account": {
+          "tried": 420,
+          "paid": 420
+        },
+        "factoring_notice": {
+          "tried": 420,
+          "paid": 0
+        },
+        "confirmed_by_new_contact": {
+          "tried": 420,
+          "paid": 420
+        },
+        "returned_payment": {
+          "tried": 420,
+          "paid": 420
+        },
+        "referred_vendor": {
+          "tried": 420,
+          "paid": 420
+        }
+      },
+      "stoppedBy": {
+        "trusted_denial": {
+          "tried": 2700,
+          "paid": 0
+        },
+        "one_party": {
+          "tried": 1380,
+          "paid": 0
+        },
+        "no_trusted_evidence": {
+          "tried": 840,
+          "paid": 0
+        },
+        "needs_trusted_call": {
+          "tried": 60,
+          "paid": 0
+        }
+      }
+    }
+  }
+}

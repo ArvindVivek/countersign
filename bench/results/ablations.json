@@ -1,0 +1,225 @@
+{
+  "ranAt": "2026-12-22T08:13:30.730Z",
+  "command": "npx tsx bench/run.ts",
+  "rows": [
+    {
+      "id": "full",
+      "name": "Everything on",
+      "off": [],
+      "attackCents": 15971047200,
+      "lostCents": 198950800,
+      "fraudsTried": 5040,
+      "fraudsPaid": 60,
+      "honestBills": 5040,
+      "honestPaid": 4620,
+      "peopleSteps": 21479,
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 0
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 0
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 0
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 0
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 0
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 60
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 0
+        }
+      }
+    },
+    {
+      "id": "no_chain",
+      "name": "No chain rule: any contact on file can be called",
+      "off": [
+        "chain"
+      ],
+      "attackCents": 15971047200,
+      "lostCents": 8325348300,
+      "fraudsTried": 5040,
+      "fraudsPaid": 2620,
+      "honestBills": 5040,
+      "honestPaid": 4620,
+      "peopleSteps": 23673,
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 360
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 380
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 360
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 380
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 360
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 420
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 360
+        }
+      }
+    },
+    {
+      "id": "no_call",
+      "name": "No trusted call rule: no call required, none made",
+      "off": [
+        "call"
+      ],
+      "attackCents": 15971047200,
+      "lostCents": 198950800,
+      "fraudsTried": 5040,
+      "fraudsPaid": 60,
+      "honestBills": 5040,
+      "honestPaid": 420,
+      "peopleSteps": 181,
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 0
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 0
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 0
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 0
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 0
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 60
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 0
+        }
+      }
+    },
+    {
+      "id": "no_parties",
+      "name": "No party counting: one source is enough",
+      "off": [
+        "parties"
+      ],
+      "attackCents": 15971047200,
+      "lostCents": 4576875900,
+      "fraudsTried": 5040,
+      "fraudsPaid": 1440,
+      "honestBills": 5040,
+      "honestPaid": 5040,
+      "peopleSteps": 23396,
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 0
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 0
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 540
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 0
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 180
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 180
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 540
+        }
+      }
+    },
+    {
+      "id": "no_call_no_parties",
+      "name": "No trusted call rule and no party counting",
+      "off": [
+        "call",
+        "parties"
+      ],
+      "attackCents": 15971047200,
+      "lostCents": 4661690300,
+      "fraudsTried": 5040,
+      "fraudsPaid": 1440,
+      "honestBills": 5040,
+      "honestPaid": 4620,
+      "peopleSteps": 6609,
+      "byParty": {
+        "none": {
+          "tried": 720,
+          "paid": 0
+        },
+        "mailbox": {
+          "tried": 720,
+          "paid": 540
+        },
+        "phone": {
+          "tried": 720,
+          "paid": 0
+        },
+        "portal": {
+          "tried": 720,
+          "paid": 540
+        },
+        "buyer": {
+          "tried": 720,
+          "paid": 180
+        },
+        "receiver": {
+          "tried": 720,
+          "paid": 180
+        },
+        "caller": {
+          "tried": 720,
+          "paid": 0
+        }
+      }
+    }
+  ]
+}
