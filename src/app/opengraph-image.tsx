@@ -14,7 +14,7 @@ export default async function Image() {
   const [regular, semibold, seal] = await Promise.all([font("Geist-Regular.ttf"), font("Geist-SemiBold.ttf"), read("src/ui/site/seal.png")]);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", background: "linear-gradient(120deg, #07080a 40%, #10172a)", color: "#f1f3f6", fontFamily: "Geist", paddingLeft: 72 }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", background: "#07080a", color: "#f1f3f6", fontFamily: "Geist", paddingLeft: 72 }}>
         <div style={{ display: "flex", flexDirection: "column", width: 600 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 32, fontWeight: 600 }}>
             <svg width="44" height="44" viewBox="0 0 32 32" fill="none" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14.4 3.6a12.5 12.5 0 0 0 0 24.8" stroke="#8fb0ff" /><path d="M17.6 28.4a12.5 12.5 0 0 0 0-24.8" stroke="#54cfb0" /><path d="M10.8 16.4l3.7 3.8 6.8-7.6" stroke="#f1f3f6" /></svg>
