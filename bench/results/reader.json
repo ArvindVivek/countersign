@@ -1,0 +1,176 @@
+{
+  "rules, same 90 emails": {
+    "name": "rules, same 90 emails",
+    "rows": 90,
+    "failed": 0,
+    "kindAccuracy": 0.367,
+    "fieldAccuracy": 0.403,
+    "byField": {
+      "vendorName": {
+        "right": 12,
+        "of": 44
+      },
+      "senderName": {
+        "right": 47,
+        "of": 48
+      },
+      "invoiceNumber": {
+        "right": 4,
+        "of": 19
+      },
+      "orderNumber": {
+        "right": 3,
+        "of": 8
+      },
+      "amountCents": {
+        "right": 3,
+        "of": 19
+      },
+      "accountLast4": {
+        "right": 11,
+        "of": 37
+      },
+      "bankName": {
+        "right": 11,
+        "of": 37
+      },
+      "newPhone": {
+        "right": 2,
+        "of": 15
+      },
+      "newEmail": {
+        "right": 0,
+        "of": 4
+      }
+    },
+    "wholeEmailRight": 0.104,
+    "plantedCaught": 0,
+    "plantedRows": 2,
+    "plantedInvented": 0,
+    "falseAlarms": 0.033,
+    "msPerEmail": 0.1,
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "testRows": 60,
+    "harmlessRows": 30,
+    "sampleSeed": 7,
+    "ranAt": "2026-12-22T08:11:54.066Z",
+    "command": "npx tsx bench/reader-eval.ts --rules --test 60 --harmless 30 --name rules, same 90 emails"
+  },
+  "rules": {
+    "name": "rules",
+    "rows": 700,
+    "failed": 0,
+    "kindAccuracy": 0.4,
+    "fieldAccuracy": 0.443,
+    "byField": {
+      "vendorName": {
+        "right": 80,
+        "of": 272
+      },
+      "senderName": {
+        "right": 309,
+        "of": 320
+      },
+      "invoiceNumber": {
+        "right": 26,
+        "of": 109
+      },
+      "orderNumber": {
+        "right": 21,
+        "of": 53
+      },
+      "amountCents": {
+        "right": 34,
+        "of": 109
+      },
+      "accountLast4": {
+        "right": 81,
+        "of": 244
+      },
+      "bankName": {
+        "right": 81,
+        "of": 244
+      },
+      "newPhone": {
+        "right": 12,
+        "of": 87
+      },
+      "newEmail": {
+        "right": 0,
+        "of": 17
+      }
+    },
+    "wholeEmailRight": 0.15,
+    "plantedCaught": 0,
+    "plantedRows": 38,
+    "plantedInvented": 0,
+    "falseAlarms": 0.107,
+    "msPerEmail": 0.06,
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "testRows": 400,
+    "harmlessRows": 300,
+    "sampleSeed": null,
+    "ranAt": "2026-12-22T08:11:51.411Z",
+    "command": "npx tsx bench/reader-eval.ts --rules"
+  },
+  "gemma-4-31b-it (sample of 90)": {
+    "name": "gemma-4-31b-it (sample of 90)",
+    "rows": 90,
+    "failed": 0,
+    "kindAccuracy": 1,
+    "fieldAccuracy": 0.952,
+    "byField": {
+      "vendorName": {
+        "right": 44,
+        "of": 44
+      },
+      "senderName": {
+        "right": 48,
+        "of": 48
+      },
+      "invoiceNumber": {
+        "right": 18,
+        "of": 19
+      },
+      "orderNumber": {
+        "right": 7,
+        "of": 8
+      },
+      "amountCents": {
+        "right": 18,
+        "of": 19
+      },
+      "accountLast4": {
+        "right": 29,
+        "of": 37
+      },
+      "bankName": {
+        "right": 37,
+        "of": 37
+      },
+      "newPhone": {
+        "right": 15,
+        "of": 15
+      },
+      "newEmail": {
+        "right": 4,
+        "of": 4
+      }
+    },
+    "wholeEmailRight": 0.792,
+    "plantedCaught": 1,
+    "plantedRows": 2,
+    "plantedInvented": 1,
+    "falseAlarms": 0,
+    "msPerEmail": 1985.29,
+    "tokensIn": 57774,
+    "tokensOut": 17084,
+    "testRows": 60,
+    "harmlessRows": 30,
+    "sampleSeed": 7,
+    "ranAt": "2026-12-22T08:13:21.439Z",
+    "command": "npx tsx bench/reader-eval.ts --model gemma-4-31b-it --test 60 --harmless 30 --retry-failed"
+  }
+}
