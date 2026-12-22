@@ -25,6 +25,7 @@ Swytchcode setup and live checks are in `docs/swytchcode.md`, training is in `do
 | `src/server/gateway` | Swytchcode (`swy.ts`), local stand-in, `verifier.ts`, bank, mail, alerts |
 | `src/server/attacks`, `src/server/seed` | Attack lab, practice company and guided story |
 | `src/app`, `src/ui` | Pages, server actions, screens. The public page is `src/ui/site` |
+| `src/ui/live` | The player: system map, scenes, calls and the full-screen stage, all fed by the journal (`src/server/live.ts`) |
 | `src/ui/kit` | Shared parts: cards, buttons, page frame, and the seal (`seal.tsx`) |
 | `src/company`, `bench`, `training` | Email generator, benchmarks, training data and the Adaption script |
 | `swytchcode/agent`, `swytchcode/vault` | The two Swytchcode projects. `policies.json` holds the rules |
@@ -69,8 +70,12 @@ git: never print, log or commit them.
 - **`.env.local` is read by `npm run dev` and `npm run start`.** If it sets `GATEWAY=swytchcode`, local clicks make real calls.
 - **Mail.** Never connect or use the owner's personal Gmail. The connect page accepts whichever account is picked, so only the
   project's own mailbox goes in `ALERT_TO`, and the app makes no mail call when the connected address is a different one.
-- **The pictures on the landing page are real captures.** `src/ui/site/screen.png` is the request page after "Call Kyle" and
-  `seal.png` is the glass seal, used in the share image. Take them again when those screens change.
+- **The run on the landing page is a real one.** `src/ui/site/run.json` is `/app/progress?case=1056` after "Call Dana", with the
+  email from case 1055 put first. Record it again when the events change. `seal.png` is the glass seal, used in the share image.
+- **Hydration error only with reduced motion.** `useReducedMotion` is false on the server. Never return different markup from it:
+  hide with `motion-reduce:hidden`. The browser tests run with reduced motion, so also look at the site without it.
+- **A test finds two of something.** Next keeps the last page in the document, hidden, and the story bar exists once for desktop
+  and once for phones. Look things up by role, which skips what is hidden.
 - **Next.js 16** differs from older versions. Read the guide in `node_modules/next/dist/docs/` before changing pages.
 
 ## Deploy
