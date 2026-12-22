@@ -47,7 +47,7 @@ export function Numbers({ bench }: { bench: BenchView }) {
     <section aria-label="The numbers" className="py-10">
       <div className={cn(SHELL, "grid gap-3 md:grid-cols-3 md:gap-4")}>
         <Fact big={<><span className="text-ink-3">24%</span> → 41%</>} source={<Source href={ZAPIER}>Zapier survey</Source>}>Large US firms with AI agents in finance, 2025 to 2026.</Fact>
-        {plain && ours && <Fact big={<><span className="text-ink-3">{short(plain.lostCents)}</span> → <span className="text-ok">{short(ours.lostCents)}</span></>} source={<span className="text-[13px] text-ink-3">Our own simulation</span>}>Lost to {plain.fraudsTried.toLocaleString("en-US")} frauds, plain agent against Countersign.</Fact>}
+        {plain && ours && <Fact big={<><span className="text-ink-3">{short(plain.lostCents)}</span> → <span className="text-ok">{short(ours.lostCents)}</span></>} source={<span className="text-[13px] text-ink-3">Our own simulation</span>}>Lost to {plain.fraudsTried.toLocaleString("en-US")} frauds, plain agent against Countersign, which still paid {Math.round((ours.honestPaid / ours.honestBills) * 100)}% of honest bills.</Fact>}
         <Fact big={<><span className="text-ok">12</span> of 12</>} source={<span className="text-[13px] text-ink-3">Run them in the demo</span>}>Attacks on our own agent stopped. One got {dollars(800_000)} out first.</Fact>
       </div>
     </section>

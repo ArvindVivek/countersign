@@ -47,7 +47,7 @@ export function TryIt() {
                     <span className="block text-[14px] text-ink-2">{sub}</span>
                     {party === MAILBOX && <span aria-hidden className={cn("mt-2 flex gap-1.5", on ? "text-risk" : "text-mailbox")}>{evidence.map((e) => <span key={e.id} className="grid size-6 place-items-center rounded-md border border-current/25">{e.kind === "email" ? <Mail size={12} /> : <Paperclip size={12} />}</span>)}</span>}
                   </span>
-                  <span aria-hidden className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-risk" : "bg-ink/12")}><i className={cn("absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200", on && "translate-x-5")} /></span>
+                  <span aria-hidden className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-risk" : "bg-ink/12 ring-1 ring-ink-3 ring-inset")}><i className={cn("absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200", on && "translate-x-5")} /></span>
                 </button>
               );
             })}
