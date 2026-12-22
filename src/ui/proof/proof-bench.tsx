@@ -1,5 +1,5 @@
 "use client";
-import { Check, CircleDashed, HatGlasses, PhoneCall, PhoneOff, Undo2, X } from "lucide-react";
+import { Check, CircleDashed, ShieldOff, HatGlasses, PhoneCall, PhoneOff, Undo2, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Switch } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
@@ -52,7 +52,8 @@ export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
     : { text: thiefSentence(sim, controlled, moves, bench.slotContact && phone(bench.slotContact.value)), ...(sim.moneyMoves
       ? moves ? { tone: "risk" as Tone, icon: HatGlasses, title: "The money would move" } : { tone: "warn" as Tone, icon: HatGlasses, title: "Passes, but only to the account on file" }
       : { tone: "ok" as Tone, icon: Check, title: "The money would not move" }) };
-  const r = sim?.ruling ?? data.ruling, have = Math.min(2, r.fewestForgers);
+  const unchecked = !sim && real.label === "Not checked";
+  const r = sim?.ruling ?? data.ruling, have = unchecked ? 0 : Math.min(2, r.fewestForgers);
   const halves = [0, 1].map((i) => { const p = i < have ? r.forgerGroup[i] : null; return i >= have ? null : sim ? "text-risk" : p ? PARTY[partyKind(p)].text : TONE_TEXT[view.tone]; });
   const call = data.evidence.find((e) => e.recordedCall && data.ruling.counted.includes(e.id));
   const callYes = sim ? sim.ruling.code === "proven" : call?.result === "confirmed";
@@ -69,8 +70,8 @@ export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
           <p className={cn("text-2xl font-semibold tracking-tight", TONE_TEXT[view.tone])}>{sim && <span className="mr-2 align-middle text-sm font-medium text-ink-3">What if</span>}{view.title}</p>
           <p className="mt-0.5 max-w-[60ch] text-base text-ink-2">{view.text}</p>
           <ul className="mt-3 flex flex-wrap gap-2">
-            <Need done={have >= 2} risk={!!sim}>{have} of 2 separate parties</Need>
-            {bench.slotLane !== null && <Need done={!!callYes} risk={!!sim} no={!sim && call?.result === "denied"}>{sim ? (callYes ? "Trusted call faked" : "Trusted call says no") : !call ? "Trusted call not made" : callYes ? "Trusted call said yes" : "Trusted call said no"}</Need>}
+            {unchecked ? <Need done risk icon={ShieldOff}>The rule was off</Need> : <Need done={have >= 2} risk={!!sim}>{have} of 2 separate parties</Need>}
+            {!unchecked && bench.slotLane !== null && <Need done={!!callYes} risk={!!sim} no={!sim && call?.result === "denied"}>{sim ? (callYes ? "Trusted call faked" : "Trusted call says no") : !call ? "Trusted call not made" : callYes ? "Trusted call said yes" : "Trusted call said no"}</Need>}
           </ul>
         </div>
         {sim && <Button onClick={what.clear} className="relative"><Undo2 size={14} />Back to the real case</Button>}
@@ -80,9 +81,9 @@ export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
 }
 const GLOW: Record<Tone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", risk: "bg-risk", idle: "bg-ink-3" };
 
-const Need = ({ done, risk, no, children }: { done: boolean; risk: boolean; no?: boolean; children: ReactNode }) => (
+const Need = ({ done, risk, no, icon: Icon = Check, children }: { done: boolean; risk: boolean; no?: boolean; icon?: typeof Check; children: ReactNode }) => (
   <li className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium", done ? (risk ? "border-risk/40 text-risk" : "border-ok/40 text-ok") : no ? "border-bad/40 text-bad" : "border-dashed border-line-strong text-ink-2")}>
-    {done ? <Check size={13} /> : no ? <X size={13} /> : <CircleDashed size={13} />}{children}
+    {done ? <Icon size={13} /> : no ? <X size={13} /> : <CircleDashed size={13} />}{children}
   </li>
 );
 
@@ -102,6 +103,8 @@ function thiefSentence(sim: ThiefResult, controlled: Lane[], changes: boolean, c
   return `${lead}, ${why}`;
 }
 
+/** More columns than this need a wider page before they stand side by side. */
+const MANY = 4;
 interface LayoutProps { bench: Bench; sim: ThiefResult | null; held: string[]; toggle: (k: string) => void; onLogCall?: () => void; data: BenchCase }
 
 const covers = (p: Placed, lane: number) => p.from <= lane && lane < p.from + p.span;
@@ -111,7 +114,7 @@ const overlap = (a: Placed, b: Placed) => a.from < b.from + b.span && b.from < a
 function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   const n = bench.lanes.length;
   return (
-    <div className="quiet-scroll card hidden overflow-x-auto @min-[460px]:block">
+    <div className={cn("quiet-scroll card hidden overflow-x-auto", n > MANY ? "@min-[760px]:block" : "@min-[640px]:block")}>
       <div className="grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(132px, 1fr))`, gridTemplateRows: `auto repeat(${bench.rows}, auto) minmax(8px, 1fr)` }}>
         {bench.lanes.map((l, i) => (
           <div key={l.key} aria-hidden style={{ gridColumn: i + 1, gridRow: "1 / -1" }} className={cn("transition-colors duration-150", i > 0 && "border-l border-line", held.includes(l.key) && "bg-risk-soft")}><i className={cn("block h-24 opacity-[0.14] [mask-image:linear-gradient(#000,transparent)]", held.includes(l.key) ? "bg-risk" : PARTY[partyKind(l.party)].bg)} /></div>
@@ -130,7 +133,7 @@ function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
 
 function Narrow({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   return (
-    <div className="card divide-y divide-line overflow-hidden @min-[460px]:hidden">
+    <div className={cn("card divide-y divide-line overflow-hidden", bench.lanes.length > MANY ? "@min-[760px]:hidden" : "@min-[640px]:hidden")}>
       {bench.lanes.map((l, i) => {
         const mine = bench.placed.filter((p) => p.from === i);
         const linked = bench.placed.filter((p) => p.from < i && i < p.from + p.span);
@@ -154,8 +157,7 @@ function LaneHead({ lane, on, onToggle }: { lane: Lane; on: boolean; onToggle: (
   const p = PARTY[partyKind(lane.party)];
   return (
     <div className="flex h-full flex-col justify-between gap-2">
-      {/* In a narrow lane the icon goes on top, so a phone number still fits on one line. */}
-      <div className="flex items-start gap-2 @min-[460px]:@max-[640px]:flex-col @min-[460px]:@max-[640px]:gap-1.5">
+      <div className="flex items-start gap-2">
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", p.soft, p.text)}><p.icon size={16} /></span>
         <div className="min-w-0">
           <p className="leading-4 font-medium break-words"><Unbroken>{lane.name}</Unbroken></p>
@@ -163,11 +165,11 @@ function LaneHead({ lane, on, onToggle }: { lane: Lane; on: boolean; onToggle: (
         </div>
       </div>
       <label className={cn("flex items-center gap-2 text-xs leading-4 select-none max-md:min-h-10", on ? "font-medium text-risk" : "text-ink-2")}>
-        <Switch.Root checked={on} onCheckedChange={onToggle} aria-label={`What if the thief controls ${inLine(lane.name)}?`}
-          className="relative h-[18px] w-8 shrink-0 rounded-full border border-line-strong bg-surface transition-colors data-[state=checked]:border-risk data-[state=checked]:bg-risk">
+        <Switch.Root checked={on} onCheckedChange={onToggle} aria-label={`Thief has this: ${inLine(lane.name)}`}
+          className="relative h-[18px] w-8 shrink-0 rounded-full border border-ink-3 bg-surface transition-colors data-[state=checked]:border-risk data-[state=checked]:bg-risk">
           <motion.span layout transition={spring} className={cn("absolute top-[2px] size-3 rounded-full", on ? "right-[2px] bg-surface" : "left-[2px] bg-ink-3")} />
         </Switch.Root>
-        <span>{on ? "The thief has this" : "What if a thief had this?"}</span>
+        <span>Thief has this</span>
       </label>
     </div>
   );
@@ -205,7 +207,7 @@ function Chip({ placed: { item, span, also, slot }, sim, data }: { placed: Place
       <p className={cn("flex items-start gap-1.5 leading-[18px]", (state === "silent" || state === "nothing") && "text-ink-2")}><Icon size={14} className="mt-0.5 text-ink-3" /><span className="min-w-0 break-words">{item.label}</span></p>
       {item.detail && <p className="mt-0.5 line-clamp-2 text-xs break-words text-ink-3">{item.detail}</p>}
       <p className={cn("mt-1 flex items-start gap-1.5 text-xs", tone)}><StateIcon size={14} className="mt-px" /><span className="min-w-0">{line}</span></p>
-      {span > 1 && <p className="mt-1 hidden border-t border-line pt-1 text-xs text-ink-3 @min-[460px]:block">{span === 2 ? "Either one" : "Any one"} of these parties could fake this alone</p>}
+      {span > 1 && <p className="mt-1 hidden border-t border-line pt-1 text-xs text-ink-3 @min-[640px]:block">{span === 2 ? "Either one" : "Any one"} of these parties could fake this alone</p>}
       {also.length > 0 && <p className={cn("mt-1 border-t border-line pt-1 text-xs text-ink-3")}>Could also be faked by {also.map(inLine).join(", ")}</p>}
     </Flip>
   );
