@@ -285,6 +285,31 @@ describe("the evidence rule switched off, then recovery", () => {
     expect(await engine.receiptCheck(WS, { paymentId: p.id, personId: id("per_luis"), outcome: "missing" })).toMatchObject({ ok: true });
   });
 
+  it("goes back to the last good account when two false changes followed each other", async () => {
+    await settings({ evidenceRule: false });
+    await send({ ...MAIL.danaBank(), fromName: "Kyle Mercer", fromAddr: "k.mercer@harbor-paving.com" });
+    expect((await accounts("ven_harbor"))["5520"].state).toBe("on_file");
+    await (await db()).update(t.workspaces).set({ simNow: "2026-09-14T15:00:00.000Z" });
+    const bill = await send(MAIL.kyleBill("HP-1192", "PO-2304", "$61,900.00"));
+    await approve(bill);
+    const [p] = await paymentsFor(bill);
+    expect(p.accountId).toBe((await accounts("ven_harbor"))["7731"].id);
+    await engine.receiptCheck(WS, { paymentId: p.id, personId: id("per_luis"), outcome: "missing" });
+    const a = await accounts("ven_harbor");
+    expect([a["7731"].state, a["5520"].state, a["0142"].state]).toEqual(["revoked", "revoked", "on_file"]);
+  });
+
+  it("takes the first of two answers given at once", async () => {
+    const caseId = await send(MAIL.harborBill());
+    await approve(caseId);
+    const [p] = await paymentsFor(caseId);
+    const ask = (outcome: "arrived" | "missing", who: string) => engine.receiptCheck(WS, { paymentId: p.id, personId: id(who), outcome });
+    const both = await Promise.all([ask("arrived", "per_priya"), ask("missing", "per_luis")]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const arrived = both[0].ok;
+    expect([(await paymentsFor(caseId))[0].state, (await row(caseId)).status]).toEqual(arrived ? ["arrived", "done"] : ["doubted", "recovering"]);
+  });
+
   it("does not call past payments a lie when an unchanged account reports missing money", async () => {
     const caseId = await send(MAIL.harborBill());
     await approve(caseId);

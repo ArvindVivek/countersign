@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { traceChain, trustedPhone } from "@/core/chain";
 import type { UnwindItem } from "@/core/types";
 import { unwind, type UnwindRoot } from "@/core/unwind";
@@ -31,23 +31,31 @@ export async function receiptCheck(ws: string, i: { paymentId: string; personId:
     const staff = await d.select({ id: people.id }).from(people).where(eq(people.workspaceId, ws));
     if (hand.all.has(person.id) && staff.some((x) => !hand.all.has(x.id))) return { ok: false, message: `${person.name} helped check this payment, so someone else has to ask if the money arrived.` };
   }
+  // Two people may answer at once. The first answer wins, and the second is told to look again.
+  const moved = await d.update(payments).set({ state: i.outcome === "arrived" ? "arrived" : "doubted" }).where(and(eq(payments.id, p.id), eq(payments.state, "sent"))).returning({ id: payments.id });
+  if (!moved.length) return { ok: false, message: "Someone just changed this payment. Look at it again." };
   await d.insert(evidence).values({
     id: newId("ev"), workspaceId: ws, caseId: p.caseId, factKey: `${p.id}.arrived`, kind: "receipt_check", result: i.outcome === "arrived" ? "confirmed" : "denied",
     label: `${s.who} says the money ${i.outcome === "arrived" ? "arrived" : "never arrived"}`, forgers: [...(phone ? [`phone:${phone.value}` as const] : []), `employee:${person.id}`],
     contactId: phone?.id ?? null, recordedCall: !!phone, actorId: person.id, at: s.at, detail: i.note ?? null,
   });
   if (i.outcome === "arrived") {
-    const moved = await d.update(payments).set({ state: "arrived" }).where(and(eq(payments.id, p.id), eq(payments.state, "sent"))).returning({ id: payments.id });
-    if (!moved.length) return { ok: false, message: "Someone just changed this payment. Look at it again." };
     await updateCase(ws, p.caseId, { status: "done", closedAt: s.at, summary: `${s.who} was paid ${usd(p.amountCents)} and confirmed that it arrived.` }, ["paid", "done"]);
     await record(ws, { caseId: p.caseId, actor: person.id, type: "arrived", title: `${person.name} asked ${s.who} on ${phone!.label}: the money arrived`, data: { paymentId: p.id } });
     return { ok: true, message: "Marked as arrived. This case is done." };
   }
   await record(ws, { caseId: p.caseId, actor: person.id, type: "missing", title: `${person.name} asked ${s.who}${phone ? ` on ${phone.label}` : ""}: the ${usd(p.amountCents)} never arrived`, data: { paymentId: p.id } });
   const account = s.accounts.find((a) => a.id === p.accountId)!;
-  const undone = await undoLie(ws, p, account);
-  const frozen = await freezeLinked(ws, p, s.message?.fromAddr ?? null, undone > 0);
-  return { ok: true, message: `Recovery started. ${frozen} other ${frozen === 1 ? "payment is" : "payments are"} frozen and the recall request is ready.` };
+  let frozen = 0;
+  try {
+    const undone = await undoLie(ws, p, account);
+    frozen = await freezeLinked(ws, p, s.message?.fromAddr ?? null, undone > 0);
+  } catch (e) {
+    // Without this, a crash halfway would leave the payment looking handled, and nobody could start the recovery again.
+    await d.update(payments).set({ state: "sent" }).where(and(eq(payments.id, p.id), eq(payments.state, "doubted")));
+    throw e;
+  }
+  return { ok: true, message: `Recovery started. ${frozen ? `${frozen} other ${frozen === 1 ? "payment is" : "payments are"} frozen and the` : "The"} recall request is ready.` };
 }
 
 type Payment = typeof payments.$inferSelect;
@@ -76,7 +84,15 @@ async function undoLie(ws: string, p: Payment, account: AccountRow): Promise<num
   if (of("contact").length) await d.update(contacts).set({ state: "revoked", validTo: at }).where(and(eq(contacts.workspaceId, ws), inArray(contacts.id, of("contact"))));
   await d.update(accounts).set({ state: "revoked", validTo: at }).where(and(eq(accounts.workspaceId, ws), inArray(accounts.id, [...of("account"), account.id])));
   // The account this one replaced ended at the same moment the false one began, so it comes back.
-  const before = change.accounts.find((a) => a.id !== account.id && a.state === "revoked" && a.validTo && Date.parse(a.validTo) === Date.parse(account.validFrom));
+  // One that was false as well, or was put on file without proof, is skipped: keep walking back to the last good one.
+  const made = change.accounts.flatMap((a) => a.caseId ?? []);
+  const unproven = new Set(made.length ? (await d.select({ id: cases.id }).from(cases).where(and(eq(cases.workspaceId, ws), inArray(cases.id, made), ne(cases.ruling, "proven")))).map((c) => c.id) : []);
+  const bad = new Set([...of("account"), account.id, ...change.accounts.filter((a) => a.caseId && unproven.has(a.caseId)).map((a) => a.id)]);
+  let before: AccountRow | undefined = account;
+  for (const left = [...change.accounts]; before && bad.has(before.id);) {
+    const from: number = Date.parse(before.validFrom), at = left.findIndex((a) => a.id !== account.id && a.state === "revoked" && a.validTo && Date.parse(a.validTo) === from);
+    before = at < 0 ? undefined : left.splice(at, 1)[0];
+  }
   if (before) {
     await d.update(accounts).set({ state: "on_file", validTo: null }).where(eq(accounts.id, before.id));
     await d.update(facts).set({ state: "active", validTo: null }).where(and(eq(facts.workspaceId, ws), eq(facts.value, before.id), eq(facts.state, "closed")));
@@ -97,7 +113,6 @@ async function freezeLinked(ws: string, p: Payment, sender: string | null, accou
   const sentBySame = new Set(all.filter((c) => sender && c.messageId && from.get(c.messageId) === sender.toLowerCase()).map((c) => c.id));
   const linked = (x: { caseId: string; vendorId: string; accountId: string }) => x.caseId !== p.caseId && (x.accountId === p.accountId || x.vendorId === p.vendorId || sentBySame.has(x.caseId));
 
-  await d.update(payments).set({ state: "doubted" }).where(eq(payments.id, p.id));
   const waiting = moving.filter((x) => x.state === "waiting" && linked(x)), stopped = live.filter(linked);
   const alsoSent = accountIsBad ? moving.filter((x) => x.state === "sent" && x.id !== p.id && x.accountId === p.accountId) : [];
   if (waiting.length) await d.update(payments).set({ state: "frozen" }).where(inArray(payments.id, waiting.map((x) => x.id)));
@@ -113,6 +128,6 @@ async function freezeLinked(ws: string, p: Payment, sender: string | null, accou
   for (const id of [p.caseId, ...alsoSent.map((x) => x.caseId)]) await updateCase(ws, id, { status: "recovering", closedAt: null }, ["paid", "done"]);
   const s = await load(ws, p.caseId);
   await updateCase(ws, p.caseId, { summary: `${s.who} says the ${usd(p.amountCents)} payment never arrived. Payments to them are frozen, and the recall request is ready for the bank.` }, ["recovering"]);
-  await record(ws, { caseId: p.caseId, actor: "code", type: "recovery", title: `Froze ${s.who} and ${held.length} other waiting ${held.length === 1 ? "payment" : "payments"}. The recall request is ready.`, data: { paymentId: p.id, frozenCaseIds: held, alsoDoubted: alsoSent.map((x) => x.id) } });
+  await record(ws, { caseId: p.caseId, actor: "code", type: "recovery", title: `Froze ${s.who}${held.length ? ` and ${held.length} other waiting ${held.length === 1 ? "payment" : "payments"}` : ""}. The recall request is ready.`, data: { paymentId: p.id, frozenCaseIds: held, alsoDoubted: alsoSent.map((x) => x.id) } });
   return held.length;
 }
