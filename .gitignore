@@ -51,3 +51,5 @@ playwright-report/
 *.safetensors
 __pycache__/
 .venv/
+training/data/
+bench/results/raw/
