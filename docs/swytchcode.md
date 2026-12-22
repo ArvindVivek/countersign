@@ -104,16 +104,16 @@ hosted app can carry them. `stripe-accounts.json` holds test account ids, not ke
 - `one-run-per-ticket` counts every send, even one our verifier refuses. The next request for a ticket then gives a new number, and a
   person's approval of the same card carries over.
 
-## Hosting on Vercel: what is ready and what is not tested
+## Hosting on Vercel
 
-Ready: with `VERCEL` set, the projects are copied to the temp folder, `HOME` points there too, and `VAULT_KEY` and the Stripe test key are
-stored through stdin on the first call. Storing a key into an empty home folder and calling with it was tested on a Mac.
+It runs at https://countersign-hq.vercel.app with `GATEWAY=swytchcode`. On December 22, 2026 all six app tests passed against that
+address, including the full story with Stripe test transfers and all twelve attacks.
 
-Not tested, and needed before the hosted app can use `GATEWAY=swytchcode`:
-
-1. **`SWYTCHCODE_TOKEN`**, an API key from the Swytchcode dashboard. Without it a hosted run stops with "not signed in", which we saw.
-2. **Gmail.** It was connected in a browser on this Mac. Whether a token alone gives a server that connection is unknown. If it does
-   not, alerts fail and, by design, no new payment can start. Leave `ALERT_TO` unset there to keep alerts in the app's outbox instead.
-3. **The Linux program and these folders in the deployment.** `next.config.ts` needs `outputFileTracingIncludes` for
-   `swytchcode/**`, `node_modules/swytchcode-cli-linux-x64/**` and `node_modules/@swytchcode/runtime/**`.
-4. A payment is a call inside a call, and one call may take up to 45 seconds before we give up. Give the function at least 60 seconds.
+- Set `SWYTCHCODE_TOKEN` (an API key from the Swytchcode dashboard), `VAULT_KEY`, `STRIPE_SECRET_KEY` (test) and `APP_URL`. The two
+  keys are stored through stdin on the first call of each server, in the temp folder.
+- `next.config.ts` ships `swytchcode/**`, the Linux program, the runtime and `zod`, which the runtime loads and the build does not see.
+- Leave `ALERT_TO` unset. The Gmail connection made in a browser does not reach a server that only has a token (we saw "missing
+  credentials"), and alerts that cannot be sent stop new payments by design. Without `ALERT_TO` they stay in the app's outbox.
+- **More than one server is fine.** Swytchcode shares its history within a workspace. An approval recorded by the live site was
+  accepted for a call from another machine, and a made-up one was refused.
+- A payment is a call inside a call. A full story step takes 3 to 18 seconds on the live site.
