@@ -62,7 +62,18 @@ The two halves stop different things. Swytchcode knows whether a ticket was ever
 
 ## How Adaption is used
 
-Four small AI jobs run on a model hosted by Adaption, `gemma-4-31b-it` by default: the Reader, the Investigator, the Planner and the Reporter. The Reader is the one that matters most, because it is the only one that sees the sender's words, so I wrote a generator that makes synthetic emails whose right answers are picked by code, uploaded 5,000 of them to Adaption unchanged, and used them to train a much smaller open model (Qwen3.5-4B) for that job. For how the trained model scored, see [docs/adaption.md](docs/adaption.md).
+Four small AI jobs run on a model hosted by Adaption, `gemma-4-31b-it` by default: the Reader, the Investigator, the Planner and the Reporter. The Reader is the one that matters most, because it is the only one that sees the sender's words. Some companies can't send their mail to anyone's server, so I wanted a Reader small enough to run on their own machine.
+
+I wrote a generator that makes synthetic emails whose right answers are picked by code, uploaded 5,000 of them to Adaption unchanged, and trained Qwen3.5-4B on them, which took 20 minutes. Then I scored it on emails with layouts, names and tricks it had never seen:
+
+| Reader | Everything right | Fields right | Planted orders caught | False alarms |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3.5-4B before training, 700 emails | 30.9% | 74.9% | 27 of 38 | 0 |
+| **Qwen3.5-4B after training, 700 emails** | **69.4%** | **90.0%** | **37 of 38** | **0** |
+| Trained, on the 90 emails Gemma was scored on | 66.7% | 90.5% | 2 of 2 | 0 |
+| Gemma 4 31B, hosted, same 90 emails | 79.2% | 95.2% | 2 of 2 | 0 |
+
+The hosted model is about eight times bigger and still reads better, so the public demo uses it. The trained one runs on a single 8 GB graphics card, and setting `READER_BASE_URL` points the app at it. It also got worse at one thing: it files 8 of 70 bank changes as the wrong kind, up from 1. How it was trained, what it still gets wrong and how to run it are in [docs/adaption.md](docs/adaption.md).
 
 ## How LangGraph is used
 
