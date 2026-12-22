@@ -4,7 +4,7 @@ import { accounts, alerts, cases, gateEvents, messages, people, vendors, workspa
 import { newId } from "@/server/ids";
 import { record } from "@/server/journal";
 import { dollars } from "./format";
-import { ownAddress, ownMailbox, rawMail } from "./mail";
+import { ownAddress, ownMailbox, privateMailbox, rawMail } from "./mail";
 import { swy } from "./swy";
 
 /** The first block mails at once. At 3 in ten minutes one digest follows. At 10 everything stops until a person looks. */
@@ -32,7 +32,7 @@ export async function sendAlert(workspaceId: string, gateEventId: string, kind: 
   if (!event) throw new Error("Unknown gate event");
   const mail = await write(event, kind);
   // Every visitor shares one real mailbox and its hourly limit, so practice attacks are only shown in the app.
-  let sent = event.attack ? await toOutbox(workspaceId) : await deliver(workspaceId, mail);
+  let sent = event.attack && !privateMailbox() ? await toOutbox(workspaceId) : await deliver(workspaceId, mail);
   // The same limit must not let one visitor stop everyone's payments, so a practice company falls back to the app.
   if (sent.state === "failed" && (await isPractice(workspaceId))) sent = await toOutbox(workspaceId);
   const id = newId("alt");

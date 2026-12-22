@@ -26,18 +26,21 @@ async function read<T>(workspaceId: string, tool: string, params: Record<string,
 /** New mail meant for us, oldest first. The caller hands each one to the engine. Nothing is marked or moved in Gmail. */
 export async function pullInbox(workspaceId: string): Promise<NewMessage[]> {
   if (process.env.GATEWAY !== "swytchcode" || !(await ownMailbox("vault"))) return [];
-  const list = await read<{ messages?: { id: string }[] }>(workspaceId, "gmail.user.messages.get", { labelIds: "INBOX", maxResults: String(PER_PULL), q: `{subject:${LABEL} label:${LABEL}}` });
+  const d = await db();
+  const [w] = await d.select({ mode: workspaces.mode, createdAt: workspaces.createdAt }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  // Every practice company starts empty, so mail from before it was opened belongs to an earlier try.
+  const since = w?.mode !== "live" && w ? new Date(w.createdAt).getTime() : 0;
+  const after = since ? ` after:${Math.floor(since / 1000)}` : "";
+  const list = await read<{ messages?: { id: string }[] }>(workspaceId, "gmail.user.messages.get", { labelIds: "INBOX", maxResults: String(PER_PULL), q: `{subject:${LABEL} label:${LABEL}}${after}` });
   const ids = (list?.messages ?? []).map((m) => m.id);
   if (!ids.length) return [];
-  const d = await db();
   const seen = new Set((await d.select({ g: messages.gmailId }).from(messages).where(and(eq(messages.workspaceId, workspaceId), inArray(messages.gmailId, ids)))).map((r) => r.g));
-  const [w] = await d.select({ mode: workspaces.mode }).from(workspaces).where(eq(workspaces.id, workspaceId));
 
   const out: NewMessage[] = [];
   let labelId: string | null | undefined;
   for (const id of ids.filter((i) => !seen.has(i)).reverse()) {
     const m = await read<GmailMessage>(workspaceId, "gmail.user.messages.get1", { id, format: "full" });
-    if (!m || header(m, "X-Countersign-Alert")) continue;
+    if (!m || header(m, "X-Countersign-Alert") || Number(m.internalDate ?? since) < since) continue;
     if (!PREFIX.test(header(m, "Subject"))) {
       // Gmail finds the word anywhere in a subject. Without the prefix, only our own label counts.
       labelId ??= (await read<{ labels?: { id: string; name: string }[] }>(workspaceId, "gmail.user.labels.get", {}))?.labels?.find((l) => l.name === LABEL)?.id ?? null;

@@ -19,6 +19,12 @@ export function rawMail(m: Mail): string {
 /** The only mailbox this app may touch: the one alerts go to. */
 export const ownAddress = () => process.env.ALERT_TO?.trim().toLowerCase() || null;
 
+/**
+ * True on a server that one person runs for themselves, such as the one the demo is filmed on. There a practice company may read
+ * the real mailbox and mail its alerts. On a public server every visitor would share that mailbox, so it stays off.
+ */
+export const privateMailbox = () => process.env.PRIVATE_DEMO === "1" && process.env.GATEWAY === "swytchcode" && !!ownAddress();
+
 const checked = new Map<SwyProject, string>();
 /** Asks Gmail whose mailbox is connected before the first mail call of this process. Null when it is not ours. */
 export async function ownMailbox(project: SwyProject): Promise<string | null> {

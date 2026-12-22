@@ -195,6 +195,11 @@ describe("alerts", () => {
     expect((await failed()).map((a) => a.state)).toEqual(["outbox"]);
     expect(world.calls.some((c) => c.tool.startsWith("gmail."))).toBe(false);
   });
+  it("mails them on a private server, where one person owns the mailbox", async () => {
+    vi.stubEnv("PRIVATE_DEMO", "1");
+    try { await gateway().execute({ ...ctx(), attack: "made_up_ticket" }, args("tkt_no", 1_000)); } finally { vi.unstubAllEnvs(); }
+    expect((await failed()).map((a) => a.state)).toEqual(["sent"]);
+  });
   it("a failed alert never stops a practice company, which shows it in the app", async () => {
     world.mailFails = true;
     await bad(1);
@@ -277,6 +282,21 @@ describe("inbox", () => {
     const { messages } = await import("@/db/schema");
     await d.insert(messages).values(Object.keys(box).map((g) => ({ id: `m_${g}`, workspaceId: lab.id, fromName: "x", fromAddr: "x", toAddr: "x", subject: "x", body: "x", attachments: [], receivedAt: "2026-09-14T13:00:00Z", gmailId: g })));
     expect(await pullInbox(lab.id)).toEqual([]);
+  });
+});
+
+describe("the inbox of a practice company", () => {
+  it("takes only mail that came after the company was opened", async () => {
+    const opened = Date.parse("2026-12-22T20:00:00Z"), asked: string[] = [];
+    await d.update(workspaces).set({ createdAt: new Date(opened).toISOString() }).where(eq(workspaces.id, lab.id));
+    const mail = (id: string, at: number) => ({ id, internalDate: String(at), payload: { mimeType: "text/plain", headers: [{ name: "From", value: "a@b.example" }, { name: "Subject", value: `Countersign: ${id}` }], body: { data: "" } } });
+    const box = { old: mail("old", opened - 1), fresh: mail("fresh", opened + 1) };
+    setSwyRunner(async (_, tool, input) => {
+      if (tool === "gmail.user.messages.get") asked.push(input.params!.q);
+      return { value: { status_code: 200, data: tool === "gmail.user.profile.get" ? { emailAddress: "own@example.com" } : tool === "gmail.user.messages.get" ? { messages: [{ id: "old" }, { id: "fresh" }] } : box[input.params!.id as keyof typeof box] } };
+    });
+    expect((await pullInbox(lab.id)).map((m) => m.subject)).toEqual(["fresh"]);
+    expect(asked[0]).toContain(`after:${opened / 1000}`);
   });
 });
 

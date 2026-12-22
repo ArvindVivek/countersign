@@ -70,6 +70,8 @@ export interface ShellView {
   people: PersonView[]; actingAs: PersonView;
   counts: { needsYou: number; open: number; blocked: number; watching: number };
   gateway: "swytchcode" | "local"; reader: "live" | "auto" | "recorded";
+  /** The real mailbox this company can read, or null. */
+  mailbox: string | null;
 }
 export interface CaseRow {
   id: string; number: number; kind: RequestKind; title: string; vendorName: string; status: CaseStatus; ruling: Ruling;

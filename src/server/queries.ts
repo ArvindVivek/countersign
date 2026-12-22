@@ -13,6 +13,7 @@ import type {
   ShellView, StoryView, VendorRow, VendorView,
 } from "./contracts";
 import { wid } from "./ids";
+import { ownAddress, privateMailbox } from "./gateway/mail";
 import { entryHash } from "./journal";
 import { phoneText } from "./seed/company";
 import { storyView } from "./seed/story";
@@ -518,6 +519,7 @@ export async function getShell(ws: string, actingId: string | null = null): Prom
     people: views, actingAs: views.find((p) => p.id === (actingId ?? wid(ws, "per_maya"))) ?? views[0],
     counts: { needsYou: total((s) => NEEDS_YOU.includes(s)), open: total((s) => !FINISHED.includes(s)), blocked: Number(blocked.n), watching: Number(watching.n) },
     gateway: process.env.GATEWAY === "swytchcode" ? "swytchcode" : "local", reader: process.env.LLM_MODE === "live" || process.env.LLM_MODE === "auto" ? process.env.LLM_MODE : "recorded",
+    mailbox: privateMailbox() || (w.mode === "live" && process.env.GATEWAY === "swytchcode") ? ownAddress() : null,
   };
 }
 

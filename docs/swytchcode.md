@@ -67,7 +67,7 @@ To run the app on Swytchcode set `GATEWAY=swytchcode`, `VAULT_KEY`, `APP_URL` (w
 
 `ALERT_TO` is also the only mailbox the app may touch. Before the first mail call of each process we ask Gmail whose mailbox is
 connected, and make no mail call if it is a different one. Alerts from the attack lab stay in the app's outbox, because all visitors
-share this mailbox and its hourly limit.
+share this mailbox and its hourly limit. `PRIVATE_DEMO=1` lifts that on a server only one person uses, and lets its practice company read the inbox.
 
 An email from this mailbox counts as proof only if Gmail's own `Authentication-Results` header, the topmost one, shows `dmarc=pass` for the
 sender's domain. Mail that Gmail did not check, such as mail written straight into the mailbox, is read but proves nothing.

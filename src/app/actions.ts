@@ -8,6 +8,7 @@ import { cases, messages, people, workspaces } from "@/db/schema";
 import type { ActionResult, AttackRun, NewMessage, PhoneSource, StoryView } from "@/server/contracts";
 import { startedLastHour, sweepOld } from "@/server/limits";
 import { searchAll, type SearchHit } from "@/server/queries";
+import { privateMailbox } from "@/server/gateway/mail";
 import { createWorkspace } from "@/server/seed";
 import { advanceStory as runStep, changeSettings, isPlain } from "@/server/seed/story";
 import { actingPersonId, currentWorkspaceId, openWorkspace, setActingPerson } from "@/server/workspace";
@@ -176,10 +177,10 @@ export async function unfreeze(): Promise<ActionResult> {
     return yes("Payments can go out again.");
   });
 }
-/** Reads new mail from the connected Gmail inbox. Practice companies have no inbox to read. */
+/** Reads new mail from the connected Gmail inbox. A practice company has one only on a server one person runs for themselves. */
 export async function pullInbox(): Promise<ActionResult> {
   return run("pullInbox", async ({ ws }) => {
-    if (await isDemo(ws)) return no("A practice company has no real inbox. Write an email yourself instead.");
+    if (!privateMailbox() && (await isDemo(ws))) return no("A practice company has no real inbox. Write an email yourself instead.");
     if (!allowed(`pull:${ws}`, 6, 60_000)) return no("Wait a minute before checking the inbox again.");
     const mail = await (await import("@/server/gateway/inbound")).pullInbox(ws), e = await engine();
     // One email that cannot be filed must not keep the others out.
