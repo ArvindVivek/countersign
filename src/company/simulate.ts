@@ -105,8 +105,8 @@ export function countersign(s: Scenario, off: Ablation[] = []): Outcome {
     const from: Party = newVendor || !stranger ? MAILBOX : THIEF_MAIL;
     const forgers: Party[] = portal ? ["portal:ven_1", MAILBOX] : [from];
     const contactId = newVendor ? null : added ? "added_mail" : stranger ? null : "mail";
-    // As in the app: a stranger's email proves nothing, and a new vendor's own email counts as one party.
-    const items = [item({ id: "request", kind: portal ? "portal_entry" : "email", factKey, result: contactId || newVendor ? "confirmed" : "nothing", forgers, contactId })];
+    // As in the app: a stranger's email proves nothing, and neither does a new vendor's own email. That is only the request.
+    const items = [item({ id: "request", kind: portal ? "portal_entry" : "email", factKey, result: contactId ? "confirmed" : "nothing", forgers, contactId })];
     const claim: Claim = { factKey, kind: what, forgers, requesterId: scheme === "referred_vendor" ? (s.powers.find((p) => p in EMPLOYEE) ?? "site_office") : null };
 
     if (!without("call")) {
@@ -117,6 +117,7 @@ export function countersign(s: Scenario, off: Ablation[] = []): Outcome {
         steps += 2;
         target = contact({ id: "looked_up", channel: "phone", value: PHONE, origin: "independent" });
         book = [...book, target];
+        if (newVendor) items.push(item({ id: "listing", kind: "listing", factKey, result: "confirmed", forgers: [EMPLOYEE.buyer] }));
       }
       steps++;
       const thiefAnswers = target.id === "added_phone" || newVendor || has("phone");

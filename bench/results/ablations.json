@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-22T08:13:30.730Z",
+  "ranAt": "2026-12-22T09:02:56.808Z",
   "command": "npx tsx bench/run.ts",
   "rows": [
     {
@@ -184,12 +184,12 @@
         "parties"
       ],
       "attackCents": 15971047200,
-      "lostCents": 4661690300,
+      "lostCents": 3892837900,
       "fraudsTried": 5040,
-      "fraudsPaid": 1440,
+      "fraudsPaid": 1200,
       "honestBills": 5040,
-      "honestPaid": 4620,
-      "peopleSteps": 6609,
+      "honestPaid": 3780,
+      "peopleSteps": 5448,
       "byParty": {
         "none": {
           "tried": 720,
@@ -209,11 +209,11 @@
         },
         "buyer": {
           "tried": 720,
-          "paid": 180
+          "paid": 60
         },
         "receiver": {
           "tried": 720,
-          "paid": 180
+          "paid": 60
         },
         "caller": {
           "tried": 720,

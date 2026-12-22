@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-22T08:13:30.730Z",
+  "ranAt": "2026-12-22T09:02:56.808Z",
   "command": "npx tsx bench/run.ts",
   "arms": [
     {
