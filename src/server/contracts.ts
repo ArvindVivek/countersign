@@ -91,6 +91,9 @@ export interface CaseView {
   parties: { party: Party; name: string; kindLabel: string }[]; // every party on screen with a human name
   timeline: JournalEntry[]; gate: GateEventView[];
   payment: PaymentRow | null;
+  /** Other requests that came out of the same email, such as the bill behind a bank change. */
+  related: { number: number; kind: RequestKind; title: string; status: CaseStatus; paid: { amountCents: number; last4: string } | null }[];
+  duplicateOf: number | null; // the paid request this bill repeats
 }
 export interface GateEventView {
   id: string; tool: string; decision: "allowed" | "blocked" | "error"; layer: GateLayer; ruleId: string | null; message: string;

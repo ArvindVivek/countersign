@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, ne, or, sql, sum } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -136,7 +136,8 @@ export async function getCaseView(ws: string, caseId: string, actingId: string |
     if (kind === "employee") { const e = people.find((x) => x.id === value); return e ? `${e.name}, ${e.title}` : "One of our employees"; }
     if (kind === "portal") return `${vendor?.name ?? "The vendor"}'s portal login`;
     const known = contacts.find((x) => x.channel === "email" && partyKey(`mailbox:${x.value}`) === partyKey(p)) ?? null;
-    const holder = known ? nameOf(known) : people.find((x) => x.email === value)?.name ?? (message && partyKey(`mailbox:${message.fromAddr}`) === partyKey(p) ? message.fromName : null);
+    const named = known && nameOf(known) !== "New contact" ? nameOf(known) : null;
+    const holder = known ? named : people.find((x) => x.email === value)?.name ?? (message && partyKey(`mailbox:${message.fromAddr}`) === partyKey(p) ? message.fromName : null);
     return holder ? `${holder}'s mailbox` : `The mailbox ${value}`;
   };
   const seen = new Map<string, Party>();
@@ -150,12 +151,23 @@ export async function getCaseView(ws: string, caseId: string, actingId: string |
     d.select({ actorId: t.evidence.actorId }).from(t.evidence).where(and(eq(t.evidence.workspaceId, ws), eq(t.evidence.caseId, origin), eq(t.evidence.kind, "phone_call"))),
     d.select({ ruling: t.cases.ruling }).from(t.cases).where(and(eq(t.cases.workspaceId, ws), eq(t.cases.id, origin))),
   ]) : [[], []];
+  const paidIn = timeline.find((j) => j.type === "duplicate")?.data.paidInCaseId;
+  const [siblings, [first]] = await Promise.all([
+    c.messageId ? d.select({ id: t.cases.id, number: t.cases.number, kind: t.cases.kind, title: t.cases.title, status: t.cases.status }).from(t.cases)
+      .where(and(eq(t.cases.workspaceId, ws), eq(t.cases.messageId, c.messageId), ne(t.cases.id, caseId))).orderBy(asc(t.cases.number)) : [],
+    typeof paidIn === "string" ? d.select({ number: t.cases.number }).from(t.cases).where(and(eq(t.cases.workspaceId, ws), eq(t.cases.id, paidIn))) : [],
+  ]);
+  const related = siblings.map(({ id, ...s }) => {
+    const p = payments.find((x) => x.p.caseId === id && LEFT.includes(x.p.state))?.p;
+    return { ...s, paid: p ? { amountCents: p.amountCents, last4: accounts.find((a) => a.id === p.accountId)?.last4 ?? "" } : null };
+  });
   const callers = [...evidence.filter((e) => e.kind === "phone_call"), ...originCalls].flatMap((e) => e.actorId ?? []);
   return {
     row, summary: c.summary, plan: c.plan,
     message: message && { id: message.id, channel: message.channel, fromName: message.fromName, fromAddr: message.fromAddr, subject: message.subject, body: message.body, receivedAt: iso(message.receivedAt), attachments: message.attachments, read: message.read },
     claim, evidence, contacts, ruling, chain: offered ? traceChain(offered.id, contacts) : null, signals: c.signals,
-    card: buildCard({ c, ruling, evidence, contacts, accounts, paidTimes, order: orders[0] ?? null, ticket: tickets[0] ?? null, payments, vendorStatus: vendor?.status ?? null, body: message?.body ?? null, read: message?.read ?? null, ownerName: row.vendorName, settings: space.settings, acting: people.find((p) => p.id === actingId) ?? null, callers, accountUnproven: !!originCase && originCase.ruling !== "proven", nameParty }),
+    related, duplicateOf: first?.number ?? null,
+    card: first ? null : buildCard({ c, ruling, evidence, contacts, accounts, paidTimes, order: orders[0] ?? null, ticket: tickets[0] ?? null, payments, vendorStatus: vendor?.status ?? null, body: message?.body ?? null, read: message?.read ?? null, ownerName: row.vendorName, settings: space.settings, acting: people.find((p) => p.id === actingId) ?? null, callers, accountUnproven: !!originCase && originCase.ruling !== "proven", nameParty }),
     callContact, phoneInMessage, parties: [...seen.values()].map((party) => ({ party, name: nameParty(party), kindLabel: KIND_LABEL[party.split(":")[0]] })),
     timeline: timeline.map(toEntry), gate,
     payment: own ? paymentRow(own, c.number, row.vendorName, accounts.find((a) => a.id === own.accountId)?.last4 ?? "") : null,
@@ -249,7 +261,7 @@ function rehearse(copy: Books, c: R<"cases">, target: R<"accounts"> | null, cont
 function headline(c: R<"cases">, owner: string, target: R<"accounts"> | null): string {
   const last4 = target ? ` ending ${target.last4}` : "";
   switch (c.kind) {
-    case "bill": return `Pay ${usd(c.amountCents)} to ${owner}, account${last4}`;
+    case "bill": return `Pay ${c.amountCents ? usd(c.amountCents) : "a bill with no amount"} to ${owner}, account${last4}`;
     case "bank_change": return `Pay ${owner} at a new account${last4}`;
     case "payroll_change": return `Send ${owner}'s pay to a new account${last4}`;
     case "new_vendor": return `Add ${owner} as a vendor, account${last4}`;

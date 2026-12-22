@@ -1,5 +1,5 @@
 "use server";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, notInArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -102,8 +102,13 @@ export async function sendMessage(input: NewMessage): Promise<ActionResult & { c
     if (Number(n) >= 60 + LIMITS.sendPerWorkspace) return no("This practice company has a full inbox. Reset the demo to start fresh.");
     if (!allowed(`send:${ws}`, LIMITS.sendPerMinute, 60_000)) return no("That is a lot of email. Wait a minute and try again.");
     const { caseId } = await (await engine()).ingestMessage(ws, msg);
-    const [c] = caseId ? await (await db()).select({ number: cases.number }).from(cases).where(eq(cases.id, caseId)) : [];
-    return { ...yes(caseId ? "Email received. The request is open." : "Email received. It did not ask for anything, so no request was opened."), caseNumber: c?.number ?? null };
+    if (!caseId) return { ...yes("Email received. It did not ask for anything, so no request was opened."), caseNumber: null };
+    const d = await db(), look = { number: cases.number, status: cases.status, messageId: cases.messageId };
+    const [c] = await d.select(look).from(cases).where(eq(cases.id, caseId));
+    if (c.status !== "rejected") return { ...yes(c.status === "paid" || c.status === "done" ? "Email received. The request is finished." : "Email received. The request is open."), caseNumber: c.number };
+    // One email can hold a bill we already paid and a new bank account. The part that still needs someone matters more.
+    const [other] = c.messageId ? await d.select(look).from(cases).where(and(eq(cases.workspaceId, ws), eq(cases.messageId, c.messageId), notInArray(cases.status, ["rejected", "done", "paid"]))).limit(1) : [];
+    return { ...yes(other ? "Email received. The bill was turned down, and the other request in it is open." : "Email received. The request was turned down."), caseNumber: other?.number ?? c.number };
   });
 }
 export async function runCase(caseId: string): Promise<ActionResult> {

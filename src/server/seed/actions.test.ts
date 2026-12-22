@@ -33,6 +33,17 @@ describe("server actions", () => {
     await act.startDemo();
     expect(await currentWorkspaceId()).toBe(ws);
   });
+  it("open the bank change when an email repeats a paid bill but names a new account", async () => {
+    await act.startDemo();
+    const ws = (await currentWorkspaceId())!;
+    const r = await act.sendMessage({ fromName: "Marta Lindqvist", fromAddr: "marta@keystoneconcrete.com", subject: "Invoice KC-1111", body: "Hello,\n\nInvoice KC-1111 for $9,376.00 is still open. Please pay it to our new account at Copperline Bank, ending 7731.\n\nMarta Lindqvist\nKeystone Concrete" });
+    const row = (await listCases(ws)).find((c) => c.number === r.caseNumber)!;
+    expect(row.kind).toBe("bank_change");
+    const change = (await getCaseView(ws, row.id))!;
+    expect(change.related).toMatchObject([{ kind: "bill", status: "rejected", paid: null }]);
+    const bill = (await listCases(ws)).find((c) => c.number === change.related[0].number)!;
+    expect(await getCaseView(ws, bill.id)).toMatchObject({ card: null, duplicateOf: expect.any(Number), related: [{ number: row.number }] });
+  });
 
   it("only let the right person approve, with the card they saw", async () => {
     const ws = (await currentWorkspaceId())!, row = (await listCases(ws, { show: "needs", kind: "bill" }))[0], card = (await getCaseView(ws, row.id))!.card!;

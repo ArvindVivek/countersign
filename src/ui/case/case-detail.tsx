@@ -43,7 +43,10 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
               {pane && <Tip text="Open the full page" keys={["↵"]}><Link href={`/app/requests/${row.number}`} aria-label="Open the full page" className="grid size-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink"><Maximize2 size={14} /></Link></Tip>}
             </div>
           </header>
-          <ProofBench key={caseId} data={data} onLogCall={canCall ? () => setCalling(true) : undefined} />
+          <Related data={data} />
+          {data.duplicateOf
+            ? <p className="rounded-lg border border-line-strong px-4 py-3">We already paid this bill in <Link href={`/app/requests/${data.duplicateOf}`} className="text-accent-ink hover:underline">request {data.duplicateOf}</Link>, so there is nothing to prove or pay here.</p>
+            : <ProofBench key={caseId} data={data} onLogCall={canCall ? () => setCalling(true) : undefined} />}
           {/* The ruling and its lanes come first; the plain facts can wait a scroll. */}
           <div className={cn("mt-6 border-t border-line pt-5", !pane && "@min-[980px]:hidden")}><Facts data={data} inline /></div>
           <div className="mt-6">
@@ -58,6 +61,21 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
       </div>
       <LogCallDialog key={`${caseId}-${calling}`} data={data} open={calling} onOpenChange={setCalling} />
     </div>
+  );
+}
+
+/** One email can hold a bill and a new bank account. Each gets its own request, so each page points to the other. */
+function Related({ data }: { data: CaseView }) {
+  if (!data.related.length) return null;
+  return (
+    <ul aria-label="From the same email" className="mb-4 grid grid-cols-1 gap-1 rounded-lg border border-line px-4 py-2.5">
+      {data.related.map((r) => { const s = STATUS[r.status]; return (
+        <li key={r.number} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="text-ink-3">From the same email</span>
+          <Link href={`/app/requests/${r.number}`} className="min-w-0 break-words text-accent-ink hover:underline">{KIND[r.kind].label} {r.number}</Link>
+          {r.paid ? <span>Paid <span className="num">{money(r.paid.amountCents)}</span> to the account ending <span className="num">{r.paid.last4}</span></span> : <Mark icon={s.icon} tone={s.tone}>{s.label}</Mark>}
+        </li>); })}
+    </ul>
   );
 }
 
