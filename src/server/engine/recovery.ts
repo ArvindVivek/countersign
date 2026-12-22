@@ -17,8 +17,11 @@ export async function receiptCheck(ws: string, i: { paymentId: string; personId:
   const person = await getPerson(ws, i.personId);
   if (!p || !person) return { ok: false, message: "We could not find that payment or person." };
   if (p.state === "arrived" && i.outcome === "arrived") return { ok: true, message: "This payment is already marked as arrived." };
-  if (p.state === "doubted" && i.outcome === "missing") return { ok: true, message: "Recovery has already started for this payment." };
-  if (p.state !== "sent") return { ok: false, message: "Only a payment that was sent can be checked." };
+  // A server that stopped halfway leaves the payment in doubt but the case untouched. Then the recovery runs again.
+  const [mine] = await d.select({ status: cases.status }).from(cases).where(and(eq(cases.workspaceId, ws), eq(cases.id, p.caseId)));
+  const again = p.state === "doubted" && i.outcome === "missing" && mine?.status !== "recovering";
+  if (p.state === "doubted" && i.outcome === "missing" && !again) return { ok: true, message: "Recovery has already started for this payment." };
+  if (p.state !== "sent" && !again) return { ok: false, message: "Only a payment that was sent can be checked." };
 
   const s = await load(ws, p.caseId);
   const phone = trustedPhone(p.vendorId, s.contacts);
@@ -32,7 +35,7 @@ export async function receiptCheck(ws: string, i: { paymentId: string; personId:
     if (hand.all.has(person.id) && staff.some((x) => !hand.all.has(x.id))) return { ok: false, message: `${person.name} helped check this payment, so someone else has to ask if the money arrived.` };
   }
   // Two people may answer at once. The first answer wins, and the second is told to look again.
-  const moved = await d.update(payments).set({ state: i.outcome === "arrived" ? "arrived" : "doubted" }).where(and(eq(payments.id, p.id), eq(payments.state, "sent"))).returning({ id: payments.id });
+  const moved = await d.update(payments).set({ state: i.outcome === "arrived" ? "arrived" : "doubted" }).where(and(eq(payments.id, p.id), eq(payments.state, again ? "doubted" : "sent"))).returning({ id: payments.id });
   if (!moved.length) return { ok: false, message: "Someone just changed this payment. Look at it again." };
   await d.insert(evidence).values({
     id: newId("ev"), workspaceId: ws, caseId: p.caseId, factKey: `${p.id}.arrived`, kind: "receipt_check", result: i.outcome === "arrived" ? "confirmed" : "denied",

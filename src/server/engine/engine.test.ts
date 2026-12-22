@@ -299,6 +299,15 @@ describe("the evidence rule switched off, then recovery", () => {
     expect([a["7731"].state, a["5520"].state, a["0142"].state]).toEqual(["revoked", "revoked", "on_file"]);
   });
 
+  it("runs a recovery again that stopped halfway", async () => {
+    const caseId = await send(MAIL.harborBill());
+    await approve(caseId);
+    const [p] = await paymentsFor(caseId);
+    await (await db()).update(t.payments).set({ state: "doubted" }).where(eq(t.payments.id, p.id));
+    expect(await engine.receiptCheck(WS, { paymentId: p.id, personId: id("per_luis"), outcome: "missing" })).toMatchObject({ ok: true, message: expect.stringContaining("Recovery started") });
+    expect((await row(caseId)).status).toBe("recovering");
+  });
+
   it("takes the first of two answers given at once", async () => {
     const caseId = await send(MAIL.harborBill());
     await approve(caseId);
