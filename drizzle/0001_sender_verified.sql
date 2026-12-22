@@ -1,0 +1,1 @@
+ALTER TABLE "countersign"."messages" ADD COLUMN "sender_verified" boolean;

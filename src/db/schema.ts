@@ -68,6 +68,8 @@ export const messages = app.table("messages", {
   attachments: jsonb("attachments").$type<{ name: string; text: string }[]>().notNull(),
   receivedAt: ts("received_at").notNull(), gmailId: text("gmail_id"), caseId: text("case_id"),
   read: jsonb("read").$type<ReaderOutput>(),
+  /** Did the mail service vouch for the sending address? Null for practice email, which never went through one. */
+  senderVerified: boolean("sender_verified"),
 }, (t) => [index("messages_ws").on(t.workspaceId, t.receivedAt)]);
 
 export const cases = app.table("cases", {
