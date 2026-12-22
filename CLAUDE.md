@@ -77,6 +77,10 @@ git: never print, log or commit them.
 - **A test finds two of something.** Next keeps the last page in the document, hidden. Look things up by role, which skips what is hidden.
 - **The guide opens a page and nothing gets a frame.** Each stop in `src/ui/shell/stops.ts` looks for `data-tour="<target>"` on the page.
   Tabs live in the address (`?tab=`), so a stop can open one even after another was picked by hand.
+- **Never write to a hosted journal from a script.** Entries are sealed with `APP_SECRET`, which only Vercel has. `record()` run from a
+  Mac uses another key, so the site reports that journal as changed. For the same reason a journal check run from here always fails.
+- **A visitor's company outlives a deploy.** If the steps in `story.ts` change, companies left halfway have the old numbering. Opening
+  the demo starts a new one, but "Continue where you left off" does not.
 - **Next.js 16** differs from older versions. Read the guide in `node_modules/next/dist/docs/` before changing pages.
 
 ## Deploy
