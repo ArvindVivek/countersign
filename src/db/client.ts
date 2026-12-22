@@ -17,7 +17,8 @@ function migrationSql(): string[] {
 export async function openLocal(target: "memory" | "disk"): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
-  const dir = path.join(process.cwd(), ".data", "pg");
+  // Named after the number of migrations, so a copy made before a schema change is never reused.
+  const dir = path.join(process.cwd(), ".data", `pg-${migrationSql().length}`);
   if (target === "disk") mkdirSync(path.dirname(dir), { recursive: true });
   const pg = target === "disk" ? new PGlite(dir) : new PGlite();
   const found = await pg.query<{ n: number }>("select count(*)::int as n from information_schema.schemata where schema_name = 'countersign'");
@@ -25,10 +26,14 @@ export async function openLocal(target: "memory" | "disk"): Promise<Db> {
   return drizzle(pg, { schema }) as unknown as Db;
 }
 
-/** Hosted Postgres when DATABASE_URL is set, otherwise the local copy, which LOCAL_DB=memory throws away on exit. One connection per process. */
+/**
+ * `max_pipeline: 1` because a pooler that shares connections between transactions never answers a second query sent before the first is done:
+ * twelve queries at once hung forever without it and took 0.4 seconds with it (Supabase, December 2026).
+ * Hosted Postgres when DATABASE_URL is set, otherwise the local copy, which LOCAL_DB=memory throws away on exit. One connection pool per process.
+ */
 export function db(): Promise<Db> {
   slot.__countersignDb ??= process.env.DATABASE_URL
-    ? Promise.resolve(drizzlePg(postgres(process.env.DATABASE_URL, { prepare: false, max: 4 }), { schema }) as unknown as Db)
+    ? Promise.resolve(drizzlePg(postgres(process.env.DATABASE_URL, { prepare: false, max: 5, max_pipeline: 1 }), { schema }) as unknown as Db)
     : openLocal(process.env.LOCAL_DB === "memory" ? "memory" : "disk");
   return slot.__countersignDb;
 }
