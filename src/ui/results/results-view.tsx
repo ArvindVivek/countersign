@@ -1,7 +1,6 @@
 import { ChartNoAxesColumn } from "lucide-react";
 import type { BenchView } from "@/server/contracts";
 import { Empty, Section } from "@/ui/kit/bits";
-import { Tip } from "@/ui/kit/overlay";
 import { Wrap } from "@/ui/kit/page";
 import { cn, dollars, fullTime, plural } from "@/ui/lib/format";
 
@@ -19,7 +18,7 @@ export const NoResults = () => (
   </Empty>
 );
 
-const SHORT = ["Fraud lost", "Honest bills paid", "Steps by people"];
+const IN_SHORT: Record<string, string> = { plain: "Pays what the email says.", rules: "Spending caps and a person’s approval.", countersign: "Two separate parties, or it waits." };
 
 export function ResultsView({ data }: { data: BenchView }) {
   const most = Math.max(1, ...data.arms.map((a) => a.attackCents));
@@ -34,12 +33,13 @@ export function ResultsView({ data }: { data: BenchView }) {
         {data.arms.map((a) => { const ours = a.id === "countersign", lost = a.lostCents / most, paid = a.honestBills ? a.honestPaid / a.honestBills : 0; return (
           <section key={a.id} aria-label={a.name} className={cn("card relative overflow-hidden p-5", ours && "border-ok/40")}>
             {ours && <i aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-ok opacity-[0.15] blur-3xl" />}
-            <Tip text={a.what}><h3 tabIndex={0} className="relative w-fit rounded-sm font-medium text-ink-2 underline decoration-line-strong decoration-dotted underline-offset-4">{a.name}</h3></Tip>
-            <p className={cn("relative mt-2 text-3xl font-semibold tracking-tight tabular-nums", ours ? "text-ok" : "text-risk")}>{dollars(a.lostCents)}</p>
+            <h3 className="relative text-base font-semibold">{a.name}</h3>
+            <p className="relative text-ink-3">{IN_SHORT[a.id] ?? a.what}</p>
+            <p className={cn("relative mt-4 text-3xl font-semibold tracking-tight tabular-nums", ours ? "text-ok" : "text-risk")}>{dollars(a.lostCents)}<span className="ml-2 text-sm font-normal tracking-normal text-ink-3">lost to fraud</span></p>
             <dl className="relative mt-5 grid grid-cols-1 gap-3.5">
-              <Bar label={SHORT[0]} value={lost} text={pct(lost)} fill="bg-risk" />
-              <Bar label={SHORT[1]} value={paid} text={pct(paid)} fill="bg-ok" />
-              <div className="flex justify-between border-t border-line pt-3"><dt className="text-ink-3">{SHORT[2]}</dt><dd className="tabular-nums">{n(a.peopleSteps)}</dd></div>
+              <Bar label="Share of the money tried" value={lost} text={pct(lost)} fill="bg-risk" />
+              <Bar label="Honest bills paid" value={paid} text={pct(paid)} fill="bg-ok" />
+              <div className="flex justify-between border-t border-line pt-3"><dt className="text-ink-3">Steps by people</dt><dd className="tabular-nums">{n(a.peopleSteps)}</dd></div>
             </dl>
           </section>); })}
       </div>
