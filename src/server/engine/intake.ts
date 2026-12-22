@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { accounts, cases, contacts, evidence, messages, orders, payments, people, vendors } from "@/db/schema";
 import { newId } from "@/server/ids";
 import { record } from "@/server/journal";
-import { accountsOf, contactsOf, createCase, digits, isOpen, now, personWithRole, updateCase, type CaseRow, type MessageRow } from "./store";
+import { accountsOf, contactKey, contactsOf, contactText, createCase, digits, isOpen, now, personWithRole, updateCase, type CaseRow, type MessageRow } from "./store";
 
 const plain = (s: string) => s.toLowerCase().replace(/\b(llc|inc|co|corp|ltd|company)\b\.?/g, "").replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 const code = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -51,8 +51,8 @@ async function proposeAccount(ws: string, owner: Owner, m: MessageRow, read: Rea
   return id;
 }
 
-/** Saves contact details from the request as unconfirmed. They can be called, but the call will not count. */
-async function proposeContacts(ws: string, owner: Owner, m: MessageRow, read: ReaderOutput, caseId: string): Promise<string | null> {
+/** Saves contact details from the request as unconfirmed. They can be called, but the call will not count. Returns every one, so none can ride along unseen. */
+async function proposeContacts(ws: string, owner: Owner, m: MessageRow, read: ReaderOutput, caseId: string): Promise<{ id: string; text: string }[]> {
   const d = await db();
   const have = await contactsOf(ws, owner.id);
   const from = read.senderName ? short(read.senderName) : "Sender";
@@ -62,29 +62,31 @@ async function proposeContacts(ws: string, owner: Owner, m: MessageRow, read: Re
     wanted.push({ channel: "phone", value: `+${n.length === 10 ? "1" : ""}${n}`, label: `${from}, phone from their own message` });
   }
   if (read.newEmail) wanted.push({ channel: "email", value: read.newEmail.toLowerCase(), label: `${from}, email from their own message` });
-  const ids: string[] = [];
+  const out: { id: string; text: string }[] = [];
   for (const w of wanted) {
     const same = have.find((c) => c.channel === w.channel && (w.channel === "phone" ? digits(c.value) === digits(w.value) : c.value.toLowerCase() === w.value));
-    if (same) { if (same.state === "unconfirmed") ids.push(same.id); continue; }
+    if (same) { if (same.state === "unconfirmed") out.push({ id: same.id, text: contactText(same) }); continue; }
     const id = newId("ct");
     await d.insert(contacts).values({ ...w, id, workspaceId: ws, ownerId: owner.id, origin: "request", state: "unconfirmed", caseId, validFrom: await now(ws) });
-    ids.push(id);
+    out.push({ id, text: contactText(w) });
   }
-  return ids[0] ?? null;
+  return out;
 }
 
 async function addRequestEvidence(ws: string, m: MessageRow, c: { id: string; factKey: string; kind: RequestKind; forgers: Party[] }, ownerId: string | null): Promise<void> {
   const own = ownerId ? await contactsOf(ws, ownerId) : [];
   const same = own.filter((x) => x.channel === "email" && x.value.toLowerCase() === m.fromAddr.toLowerCase());
   const contact = same.find((x) => traceChain(x.id, own).unbroken) ?? same[0] ?? null;
-  // A stranger's email proves nothing. A new vendor has no earlier contact to imitate, so its own email counts as one party.
-  const speaks = !!contact || c.kind === "new_vendor";
+  // Anyone can type a sender's address, so mail the service could not vouch for proves nothing. Neither does a stranger's
+  // email, and a new vendor's own email is the request itself: one person can write it from a private mailbox.
+  const forged = m.senderVerified === false;
+  const speaks = !!contact && !forged && c.kind !== "new_vendor";
   const base = {
-    workspaceId: ws, caseId: c.id, forgers: c.forgers, contactId: contact?.id ?? null, at: m.receivedAt, result: speaks ? "confirmed" as const : "nothing" as const,
+    workspaceId: ws, caseId: c.id, forgers: c.forgers, contactId: forged ? null : contact?.id ?? null, at: m.receivedAt, result: speaks ? "confirmed" as const : "nothing" as const,
     // Asking for money does not show that the work is owed, so on a bill the email speaks to a different fact.
     factKey: c.kind === "bill" ? `${c.factKey}.asked` : c.factKey,
   };
-  const known = contact ? "" : ", an address we do not know";
+  const known = forged ? ". The sending address could not be verified" : c.kind === "new_vendor" ? ", which is the request, not proof of it" : contact ? "" : ", an address we do not know";
   await (await db()).insert(evidence).values([
     { ...base, id: newId("ev"), kind: m.channel === "portal" ? "portal_entry" as const : "email" as const, label: m.channel === "portal" ? "Typed into the vendor portal" : `Email from ${m.fromAddr}${known}` },
     ...m.attachments.map((a) => ({ ...base, id: newId("ev"), kind: "attachment" as const, label: `Attached file ${short(a.name)}, from the same sender` })),
@@ -110,15 +112,17 @@ async function openChange(ws: string, m: MessageRow, read: ReaderOutput, kind: E
   const caseId = newId("case");
   const same = owner && kind !== "contact_change" ? (await accountsOf(ws, owner.id)).find((a) => a.state === "on_file" && a.last4 === read.accountLast4) : null;
   const accountId = same?.id ?? (owner && kind !== "contact_change" ? await proposeAccount(ws, owner, m, read, caseId) : null);
-  const contactId = owner ? await proposeContacts(ws, owner, m, read, caseId) : null;
+  const offered = owner ? await proposeContacts(ws, owner, m, read, caseId) : [];
   const who = owner?.id ?? "unknown";
-  const factKey = kind === "contact_change" ? `${who}.contact=${contactId ?? "unknown"}` : `${who}.account=${accountId ?? "unknown"}`;
+  const factKey = kind === "contact_change" ? contactKey(who, offered.map((x) => x.id)) : `${who}.account=${accountId ?? "unknown"}`;
+  const title = TITLE[kind](owner?.name ?? short(read.vendorName ?? m.fromName), null);
   await createCase(ws, {
-    id: caseId, kind, title: TITLE[kind](owner?.name ?? short(read.vendorName ?? m.fromName), null), factKey, claimForgers: forgers, messageId: m.id,
+    id: caseId, kind, title: kind === "contact_change" && offered.length ? `${title}: ${offered.map((x) => x.text).join(" and ")}` : title, factKey, claimForgers: forgers, messageId: m.id,
     vendorId: owner?.type === "vendor" ? owner.id : null, employeeId: owner?.type === "employee" ? owner.id : null, accountId,
-    contactId: kind === "contact_change" ? contactId : null, assigneeId: (await personWithRole(ws, kind === "payroll_change" ? "payroll" : "payables"))?.id ?? null,
+    contactId: kind === "contact_change" ? offered[0]?.id ?? null : null, assigneeId: (await personWithRole(ws, kind === "payroll_change" ? "payroll" : "payables"))?.id ?? null,
   });
   await addRequestEvidence(ws, m, { id: caseId, factKey, kind, forgers }, owner?.id ?? null);
+  if (kind === "new_vendor" && owner) await carryListing(ws, owner.id, { id: caseId, factKey });
   if (same) {
     const why = `The account ending ${same.last4} is already the one on file, so nothing changes.`;
     await updateCase(ws, caseId, { status: "done", closedAt: await now(ws), plan: { action: "hold", why, by: "code" }, summary: why });
@@ -154,6 +158,13 @@ async function openBill(ws: string, m: MessageRow, read: ReaderOutput, owner: Ow
     await record(ws, { caseId, actor: "code", type: "duplicate", title: `Rejected a bill we already paid: ${short(read.invoiceNumber!)}`, data: { paidInCaseId: paidBefore.id } });
   }
   return { caseId, attached: false };
+}
+
+/** Staff may have looked this company's number up for an earlier request. That still holds for the next one. */
+async function carryListing(ws: string, ownerId: string, c: { id: string; factKey: string }): Promise<void> {
+  const d = await db(), phones = (await contactsOf(ws, ownerId)).filter((x) => x.channel === "phone").map((x) => x.id);
+  const [found] = phones.length ? await d.select().from(evidence).where(and(eq(evidence.workspaceId, ws), eq(evidence.kind, "listing"), eq(evidence.result, "confirmed"), inArray(evidence.contactId, phones))).orderBy(desc(evidence.at)).limit(1) : [];
+  if (found) await d.insert(evidence).values({ ...found, id: newId("ev"), caseId: c.id, factKey: c.factKey });
 }
 
 /** Turns a read message into a case, or joins it to one already open. Returns null when the message asks for nothing. */

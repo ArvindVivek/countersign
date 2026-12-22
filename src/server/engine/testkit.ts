@@ -47,6 +47,7 @@ export const fakeVerifier: Verifier = {
     await d.update(t.tickets).set({ state: "used" }).where(eq(t.tickets.id, k.id));
     return { ok: true, paymentId };
   },
+  async release(_ws, paymentId) { return { ok: true, paymentId }; },
 };
 const wrap = <T,>(r: { ok: true } & T | { ok: false; ruleId: string; message: string }) => ("message" in r && !r.ok
   ? { decision: "blocked" as const, layer: "verifier" as const, ruleId: r.ruleId, message: r.message, gateEventId: "g" }
@@ -82,6 +83,7 @@ export async function freshCompany(): Promise<void> {
     { ...ws, id: id("ct_sam_phone"), ownerId: id("per_sam"), channel: "phone", value: "+15555550123", label: "Sam Whitlock, phone in the hiring file", origin: "hiring_file", state: "trusted", validFrom: from },
     { ...ws, id: id("ct_sam_email"), ownerId: id("per_sam"), channel: "email", value: "sam@ridgelinebuilders.com", label: "Sam Whitlock, work email", origin: "hiring_file", state: "trusted", validFrom: from },
   ]);
+  await d.insert(t.evidence).values({ ...ws, id: id("ev_cedar_listing"), caseId: id("case_cedar"), factKey: id("ven_cedar.setup"), kind: "listing", label: "Rosa Delgado found this number on the state license list", result: "confirmed", forgers: [`employee:${id("per_rosa")}`], contactId: id("ct_cedar_phone"), actorId: id("per_rosa"), at: START });
   const acc = (short: string, owner: string, last4: string) => ({ ...ws, id: id(short), ownerId: id(owner), bankName: "First Tidewater Bank", last4, fingerprint: `fp_${last4}`, state: "on_file" as const, validFrom: from });
   await d.insert(t.accounts).values([acc("acc_harbor", "ven_harbor", "0142"), acc("acc_north", "ven_north", "2218"), acc("acc_sam", "per_sam", "6640")]);
   const fact = (short: string, key: string, value: string) => ({ ...ws, id: id(short), key: id(key), value: id(value), state: "active" as const, evidenceIds: [], dependsOn: [], validFrom: from });

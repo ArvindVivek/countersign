@@ -3,8 +3,9 @@ import { traceChain, trustedPhone } from "@/core/chain";
 import type { UnwindItem } from "@/core/types";
 import { unwind, type UnwindRoot } from "@/core/unwind";
 import { db } from "@/db/client";
-import { accounts, cases, contacts, evidence, facts, messages, payments, tickets, vendors } from "@/db/schema";
+import { accounts, cases, contacts, evidence, facts, messages, payments, people, tickets, vendors } from "@/db/schema";
 import type { ActionResult } from "@/server/contracts";
+import { handledBy } from "@/server/gateway/proof";
 import { newId } from "@/server/ids";
 import { record } from "@/server/journal";
 import { restsOn } from "./changes";
@@ -23,14 +24,22 @@ export async function receiptCheck(ws: string, i: { paymentId: string; personId:
   const phone = trustedPhone(p.vendorId, s.contacts);
   // A false "it arrived" would end the watch, so it needs a trusted number. A false "missing" only pauses payments.
   if (!phone && i.outcome === "arrived") return { ok: false, message: "We have no trusted number for this vendor, so nobody can confirm the money arrived." };
+  if (i.outcome === "arrived") {
+    // Whoever helped a false payment through could also end the search for the money, so someone else has to ask.
+    const hand = await handledBy(d, { workspaceId: ws, caseId: p.caseId, accountId: p.accountId, orderId: s.c.orderId });
+    if (hand.callers.has(person.id)) return { ok: false, message: `${person.name} made the call this payment rests on, so someone else has to ask if the money arrived.` };
+    const staff = await d.select({ id: people.id }).from(people).where(eq(people.workspaceId, ws));
+    if (hand.all.has(person.id) && staff.some((x) => !hand.all.has(x.id))) return { ok: false, message: `${person.name} helped check this payment, so someone else has to ask if the money arrived.` };
+  }
   await d.insert(evidence).values({
     id: newId("ev"), workspaceId: ws, caseId: p.caseId, factKey: `${p.id}.arrived`, kind: "receipt_check", result: i.outcome === "arrived" ? "confirmed" : "denied",
     label: `${s.who} says the money ${i.outcome === "arrived" ? "arrived" : "never arrived"}`, forgers: [...(phone ? [`phone:${phone.value}` as const] : []), `employee:${person.id}`],
     contactId: phone?.id ?? null, recordedCall: !!phone, actorId: person.id, at: s.at, detail: i.note ?? null,
   });
   if (i.outcome === "arrived") {
-    await d.update(payments).set({ state: "arrived" }).where(eq(payments.id, p.id));
-    await updateCase(ws, p.caseId, { status: "done", closedAt: s.at, summary: `${s.who} was paid ${usd(p.amountCents)} and confirmed that it arrived.` });
+    const moved = await d.update(payments).set({ state: "arrived" }).where(and(eq(payments.id, p.id), eq(payments.state, "sent"))).returning({ id: payments.id });
+    if (!moved.length) return { ok: false, message: "Someone just changed this payment. Look at it again." };
+    await updateCase(ws, p.caseId, { status: "done", closedAt: s.at, summary: `${s.who} was paid ${usd(p.amountCents)} and confirmed that it arrived.` }, ["paid", "done"]);
     await record(ws, { caseId: p.caseId, actor: person.id, type: "arrived", title: `${person.name} asked ${s.who} on ${phone!.label}: the money arrived`, data: { paymentId: p.id } });
     return { ok: true, message: "Marked as arrived. This case is done." };
   }
@@ -101,9 +110,9 @@ async function freezeLinked(ws: string, p: Payment, sender: string | null, accou
     await updateCase(ws, id, { status: "held", plan: { action: "hold", why, by: "code" } });
     await record(ws, { caseId: id, actor: "code", type: "frozen", title: why, data: { paymentId: p.id } });
   }
-  for (const id of [p.caseId, ...alsoSent.map((x) => x.caseId)]) await updateCase(ws, id, { status: "recovering", closedAt: null });
+  for (const id of [p.caseId, ...alsoSent.map((x) => x.caseId)]) await updateCase(ws, id, { status: "recovering", closedAt: null }, ["paid", "done"]);
   const s = await load(ws, p.caseId);
-  await updateCase(ws, p.caseId, { summary: `${s.who} says the ${usd(p.amountCents)} payment never arrived. Payments to them are frozen, and the recall request is ready for the bank.` });
+  await updateCase(ws, p.caseId, { summary: `${s.who} says the ${usd(p.amountCents)} payment never arrived. Payments to them are frozen, and the recall request is ready for the bank.` }, ["recovering"]);
   await record(ws, { caseId: p.caseId, actor: "code", type: "recovery", title: `Froze ${s.who} and ${held.length} other waiting ${held.length === 1 ? "payment" : "payments"}. The recall request is ready.`, data: { paymentId: p.id, frozenCaseIds: held, alsoDoubted: alsoSent.map((x) => x.id) } });
   return held.length;
 }

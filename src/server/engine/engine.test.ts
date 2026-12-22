@@ -196,7 +196,12 @@ describe("changes to where money goes", () => {
   it("adds a new vendor only after a call to a number we found ourselves", async () => {
     const caseId = await send(MAIL.vendor());
     expect(await row(caseId)).toMatchObject({ kind: "new_vendor", status: "needs_call" });
-    await call(caseId, "ct_cedar_phone", "confirmed");
+    const saysYes = { caseId, contactId: id("ct_cedar_phone"), outcome: "confirmed" as const };
+    expect((await engine.logCall(WS, { ...saysYes, callerId: id("per_rosa"), checkedSource: true })).message).toContain("found this number");
+    expect((await engine.logCall(WS, { ...saysYes, callerId: id("per_luis") })).message).toContain("Look it up there yourself");
+    expect((await row(caseId)).status).toBe("needs_call");
+    expect(await engine.logCall(WS, { ...saysYes, callerId: id("per_luis"), checkedSource: true })).toMatchObject({ ok: true });
+    expect((await row(caseId)).rulingDetail).toMatchObject({ code: "proven", fewestForgers: 2 });
     const [v] = await (await db()).select().from(t.vendors).where(eq(t.vendors.id, id("ven_cedar")));
     expect(v.status).toBe("active");
     expect((await accounts("ven_cedar"))["2946"].state).toBe("on_file");
@@ -212,12 +217,14 @@ describe("changes to where money goes", () => {
     expect(await add("(555) 555-0178")).toMatchObject({ ok: true });
     expect((await add("(555) 555-0179")).message).toContain("already have a number we trust");
     const [c] = await (await db()).select().from(t.contacts).where(eq(t.contacts.value, "+15555550178"));
-    const log = (who: string) => engine.logCall(WS, { caseId, contactId: c.id, callerId: id(who), outcome: "confirmed" });
+    const log = (who: string) => engine.logCall(WS, { caseId, contactId: c.id, callerId: id(who), outcome: "confirmed", checkedSource: true });
     expect((await log("per_luis")).message).toContain("found this number");
     expect(await log("per_rosa")).toMatchObject({ ok: true });
     expect((await row(caseId)).status).toBe("done");
     const [ev] = await (await db()).select().from(t.evidence).where(and(eq(t.evidence.caseId, caseId), eq(t.evidence.kind, "phone_call")));
-    expect(ev.forgers).toEqual(["phone:+15555550178", `employee:${id("per_rosa")}`, `employee:${id("per_luis")}`]);
+    expect(ev.forgers).toEqual(["phone:+15555550178", `employee:${id("per_rosa")}`]);
+    const [listing] = await (await db()).select().from(t.evidence).where(and(eq(t.evidence.caseId, caseId), eq(t.evidence.kind, "listing")));
+    expect(listing).toMatchObject({ label: "Luis Ferreira found this number on the state license list", forgers: [`employee:${id("per_luis")}`], contactId: c.id });
   });
 
   it("does not let staff add a second number next to one we trust", async () => {
