@@ -1,0 +1,3 @@
+# Local to one machine. Everything else in this folder is small and belongs in git.
+.swytchcode/workspace.json
+*.lock

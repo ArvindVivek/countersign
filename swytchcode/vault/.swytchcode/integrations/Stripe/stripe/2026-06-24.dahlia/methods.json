@@ -1,0 +1,16 @@
+{
+  "methods": [
+    {
+      "canonical_id": "stripe.balance.list",
+      "summary": "stripe.balance.list"
+    },
+    {
+      "canonical_id": "stripe.transfer.create",
+      "summary": "stripe.transfer.create"
+    },
+    {
+      "canonical_id": "stripe.payout.create",
+      "summary": "stripe.payout.create"
+    }
+  ]
+}

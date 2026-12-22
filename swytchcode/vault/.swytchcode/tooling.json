@@ -1,0 +1,1062 @@
+{
+  "editor": "none",
+  "integrations": {
+    "Gmail.gmail": {
+      "version": "v1"
+    },
+    "Stripe.stripe": {
+      "version": "2026-06-24.dahlia"
+    },
+    "countersign.countersign": {
+      "version": "1.0.0"
+    }
+  },
+  "mode": "sandbox",
+  "tools": {
+    "countersign.approval.create": {
+      "desc": "",
+      "inputs": [
+        {
+          "ticket_id": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "approver_id": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "card_fingerprint": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "workspace_id": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "countersign.countersign@1.0.0",
+      "method_hash": "e7ac4606f1c8153beb4c07b83ca92ee2c2dd05def7b9d8927af8564cf417506b",
+      "output": {
+        "schema": {
+          "properties": {
+            "approval_id": {
+              "required": true,
+              "type": "string"
+            }
+          },
+          "required": [
+            "approval_id"
+          ]
+        },
+        "status": 200
+      },
+      "summary": "Record that a person approved one exact ticket",
+      "type": "method"
+    },
+    "gmail.user.messages.create": {
+      "desc": "Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification. Does not send a message. For more information, see [Create and send email messages](https://developers.google.com/workspace/gmail/api/guides/sending).",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "deleted": {
+            "DEFAULT": false,
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "BOOL"
+          }
+        },
+        {
+          "internalDateSource": {
+            "DEFAULT": "receivedTime",
+            "ENUM": [
+              "receivedTime",
+              "dateHeader"
+            ],
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "body": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "OBJECT",
+            "schema": {
+              "properties": {
+                "classificationLabelValues": {
+                  "items": {
+                    "properties": {
+                      "fields": {
+                        "items": {
+                          "properties": {
+                            "fieldId": {
+                              "required": false,
+                              "type": "string"
+                            },
+                            "selection": {
+                              "required": false,
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "required": false,
+                        "type": "array"
+                      },
+                      "labelId": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                },
+                "historyId": {
+                  "required": false,
+                  "type": "string"
+                },
+                "id": {
+                  "required": false,
+                  "type": "string"
+                },
+                "internalDate": {
+                  "required": false,
+                  "type": "string"
+                },
+                "labelIds": {
+                  "required": false,
+                  "type": "[]STRING"
+                },
+                "payload": {
+                  "properties": {
+                    "body": {
+                      "properties": {
+                        "attachmentId": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "data": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "size": {
+                          "required": false,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "filename": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "headers": {
+                      "items": {
+                        "properties": {
+                          "name": {
+                            "required": false,
+                            "type": "string"
+                          },
+                          "value": {
+                            "required": false,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "required": false,
+                      "type": "array"
+                    },
+                    "mimeType": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "partId": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "parts": {
+                      "items": {
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "required": false,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "raw": {
+                  "required": false,
+                  "type": "string"
+                },
+                "sizeEstimate": {
+                  "required": false,
+                  "type": "integer"
+                },
+                "snippet": {
+                  "required": false,
+                  "type": "string"
+                },
+                "threadId": {
+                  "required": false,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "d9c84873aae3b8233030dbbbbff01cbc2c8e8f0b169ccf09c91cd29b9673ff14",
+      "output": {
+        "schema": {
+          "properties": {
+            "classificationLabelValues": {
+              "items": {
+                "properties": {
+                  "fields": {
+                    "items": {
+                      "properties": {
+                        "fieldId": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "selection": {
+                          "required": false,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "required": false,
+                    "type": "array"
+                  },
+                  "labelId": {
+                    "required": false,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "required": false,
+              "type": "array"
+            },
+            "historyId": {
+              "required": false,
+              "type": "string"
+            },
+            "id": {
+              "required": false,
+              "type": "string"
+            },
+            "internalDate": {
+              "required": false,
+              "type": "string"
+            },
+            "labelIds": {
+              "required": false,
+              "type": "[]STRING"
+            },
+            "payload": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "attachmentId": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "data": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "size": {
+                      "required": false,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "filename": {
+                  "required": false,
+                  "type": "string"
+                },
+                "headers": {
+                  "items": {
+                    "properties": {
+                      "name": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "value": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                },
+                "mimeType": {
+                  "required": false,
+                  "type": "string"
+                },
+                "partId": {
+                  "required": false,
+                  "type": "string"
+                },
+                "parts": {
+                  "items": {
+                    "properties": {},
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "raw": {
+              "required": false,
+              "type": "string"
+            },
+            "sizeEstimate": {
+              "required": false,
+              "type": "integer"
+            },
+            "snippet": {
+              "required": false,
+              "type": "string"
+            },
+            "threadId": {
+              "required": false,
+              "type": "string"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification",
+      "type": "method"
+    },
+    "gmail.user.profile.get": {
+      "desc": "Gets the current user's Gmail profile.",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "877750db95c25f13fe7167630b96a8e5e5c679077118003054aea53254913731",
+      "output": {
+        "schema": {
+          "properties": {
+            "emailAddress": {
+              "required": false,
+              "type": "string"
+            },
+            "historyId": {
+              "required": false,
+              "type": "string"
+            },
+            "messagesTotal": {
+              "required": false,
+              "type": "integer"
+            },
+            "threadsTotal": {
+              "required": false,
+              "type": "integer"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Gets the current user's Gmail profile.",
+      "type": "method"
+    },
+    "gmail.user.send.create1": {
+      "desc": "Sends the specified message to the recipients in the `To`, `Cc`, and `Bcc` headers. For more information, see [Create and send email messages](https://developers.google.com/workspace/gmail/api/guides/sending).",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "body": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "OBJECT",
+            "schema": {
+              "properties": {
+                "classificationLabelValues": {
+                  "items": {
+                    "properties": {
+                      "fields": {
+                        "items": {
+                          "properties": {
+                            "fieldId": {
+                              "required": false,
+                              "type": "string"
+                            },
+                            "selection": {
+                              "required": false,
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "required": false,
+                        "type": "array"
+                      },
+                      "labelId": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                },
+                "historyId": {
+                  "required": false,
+                  "type": "string"
+                },
+                "id": {
+                  "required": false,
+                  "type": "string"
+                },
+                "internalDate": {
+                  "required": false,
+                  "type": "string"
+                },
+                "labelIds": {
+                  "required": false,
+                  "type": "[]STRING"
+                },
+                "payload": {
+                  "properties": {
+                    "body": {
+                      "properties": {
+                        "attachmentId": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "data": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "size": {
+                          "required": false,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "filename": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "headers": {
+                      "items": {
+                        "properties": {
+                          "name": {
+                            "required": false,
+                            "type": "string"
+                          },
+                          "value": {
+                            "required": false,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "required": false,
+                      "type": "array"
+                    },
+                    "mimeType": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "partId": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "parts": {
+                      "items": {
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "required": false,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "raw": {
+                  "required": false,
+                  "type": "string"
+                },
+                "sizeEstimate": {
+                  "required": false,
+                  "type": "integer"
+                },
+                "snippet": {
+                  "required": false,
+                  "type": "string"
+                },
+                "threadId": {
+                  "required": false,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "4d21b093a58b8eabbe311e366d2b8b86000f035704776ba60493da34798749d3",
+      "output": {
+        "schema": {
+          "properties": {
+            "classificationLabelValues": {
+              "items": {
+                "properties": {
+                  "fields": {
+                    "items": {
+                      "properties": {
+                        "fieldId": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "selection": {
+                          "required": false,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "required": false,
+                    "type": "array"
+                  },
+                  "labelId": {
+                    "required": false,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "required": false,
+              "type": "array"
+            },
+            "historyId": {
+              "required": false,
+              "type": "string"
+            },
+            "id": {
+              "required": false,
+              "type": "string"
+            },
+            "internalDate": {
+              "required": false,
+              "type": "string"
+            },
+            "labelIds": {
+              "required": false,
+              "type": "[]STRING"
+            },
+            "payload": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "attachmentId": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "data": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "size": {
+                      "required": false,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "filename": {
+                  "required": false,
+                  "type": "string"
+                },
+                "headers": {
+                  "items": {
+                    "properties": {
+                      "name": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "value": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                },
+                "mimeType": {
+                  "required": false,
+                  "type": "string"
+                },
+                "partId": {
+                  "required": false,
+                  "type": "string"
+                },
+                "parts": {
+                  "items": {
+                    "properties": {},
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "raw": {
+              "required": false,
+              "type": "string"
+            },
+            "sizeEstimate": {
+              "required": false,
+              "type": "integer"
+            },
+            "snippet": {
+              "required": false,
+              "type": "string"
+            },
+            "threadId": {
+              "required": false,
+              "type": "string"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Sends the specified message to the recipients in the `To`, `Cc`, and `Bcc` headers",
+      "type": "method"
+    },
+    "stripe.balance.list": {
+      "desc": "<p>Retrieves the current account balance, based on the authentication that was used to make the request.\n For a sample request, see <a href=\"/docs/connect/account-balances#accounting-for-negative-balances\">Accounting for negative balances</a>.</p>",
+      "inputs": [
+        {
+          "expand": {
+            "EXPLODE": true,
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "STYLE": "deepObject",
+            "TYPE": "[]STRING"
+          }
+        }
+      ],
+      "integration": "Stripe.stripe@2026-06-24.dahlia",
+      "method_hash": "5e2e4446c1bd36846af2b1ebb5d16b905ae7f3f4259aaabd089e49cbd930adde",
+      "output": {
+        "schema": {
+          "properties": {
+            "livemode": {
+              "required": true,
+              "type": "boolean"
+            },
+            "object": {
+              "required": true,
+              "type": "string"
+            }
+          },
+          "required": [
+            "livemode",
+            "object"
+          ]
+        },
+        "status": 200
+      },
+      "summary": "Retrieve balance",
+      "type": "method"
+    },
+    "stripe.payout.create": {
+      "desc": "<p>To send funds to your own bank account, create a new payout object. Your <a href=\"#balance\">Stripe balance</a> must cover the payout amount. If it doesn’t, you receive an “Insufficient Funds” error.</p>\n\n<p>If your API key is in test mode, money won’t actually be sent, though every other action occurs as if you’re in live mode.</p>\n\n<p>If you create a manual payout on a Stripe account that uses multiple payment source types, you need to specify the source type balance that the payout draws from. The <a href=\"/api/balances/object\">balance object</a> details available and pending amounts by source type.</p>",
+      "inputs": [
+        {
+          "amount": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "INT"
+          }
+        },
+        {
+          "currency": {
+            "FORMAT": "currency",
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "description": {
+            "LOCATION": "body",
+            "MAX_LENGTH": 5000,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "destination": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "expand": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "[]STRING"
+          }
+        },
+        {
+          "metadata": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "map[STRING]STRING"
+          }
+        },
+        {
+          "method": {
+            "ENUM": [
+              "instant",
+              "standard"
+            ],
+            "LOCATION": "body",
+            "MAX_LENGTH": 5000,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "payout_method": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "source_type": {
+            "ENUM": [
+              "bank_account",
+              "card",
+              "fpx"
+            ],
+            "LOCATION": "body",
+            "MAX_LENGTH": 5000,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "statement_descriptor": {
+            "LOCATION": "body",
+            "MAX_LENGTH": 22,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "Stripe.stripe@2026-06-24.dahlia",
+      "method_hash": "b2d78e3361c27be4daf24409efe4adb72962336e563f2d2f2163997ce79d007e",
+      "output": {
+        "schema": {
+          "properties": {
+            "amount": {
+              "required": true,
+              "type": "integer"
+            },
+            "application_fee_amount": {
+              "required": false,
+              "type": "integer"
+            },
+            "arrival_date": {
+              "required": true,
+              "type": "integer"
+            },
+            "automatic": {
+              "required": true,
+              "type": "boolean"
+            },
+            "created": {
+              "required": true,
+              "type": "integer"
+            },
+            "currency": {
+              "required": true,
+              "type": "string"
+            },
+            "description": {
+              "required": false,
+              "type": "string"
+            },
+            "failure_code": {
+              "required": false,
+              "type": "string"
+            },
+            "failure_message": {
+              "required": false,
+              "type": "string"
+            },
+            "id": {
+              "required": true,
+              "type": "string"
+            },
+            "livemode": {
+              "required": true,
+              "type": "boolean"
+            },
+            "metadata": {
+              "required": false,
+              "type": "map[STRING]STRING"
+            },
+            "method": {
+              "required": true,
+              "type": "string"
+            },
+            "object": {
+              "required": true,
+              "type": "string"
+            },
+            "payout_method": {
+              "required": false,
+              "type": "string"
+            },
+            "reconciliation_status": {
+              "required": true,
+              "type": "string"
+            },
+            "source_type": {
+              "required": true,
+              "type": "string"
+            },
+            "statement_descriptor": {
+              "required": false,
+              "type": "string"
+            },
+            "status": {
+              "required": true,
+              "type": "string"
+            },
+            "type": {
+              "required": true,
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "arrival_date",
+            "automatic",
+            "created",
+            "currency",
+            "id",
+            "livemode",
+            "method",
+            "object",
+            "reconciliation_status",
+            "source_type",
+            "status",
+            "type"
+          ]
+        },
+        "status": 200
+      },
+      "summary": "Create a payout",
+      "type": "method"
+    },
+    "stripe.transfer.create": {
+      "desc": "<p>To send funds from your Stripe account to a connected account, you create a new transfer object. Your <a href=\"#balance\">Stripe balance</a> must be able to cover the transfer amount, or you’ll receive an “Insufficient Funds” error.</p>",
+      "inputs": [
+        {
+          "amount": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "INT"
+          }
+        },
+        {
+          "currency": {
+            "FORMAT": "currency",
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "description": {
+            "LOCATION": "body",
+            "MAX_LENGTH": 5000,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "destination": {
+            "LOCATION": "body",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "expand": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "[]STRING"
+          }
+        },
+        {
+          "metadata": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "map[STRING]STRING"
+          }
+        },
+        {
+          "source_transaction": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "source_type": {
+            "ENUM": [
+              "bank_account",
+              "card",
+              "fpx"
+            ],
+            "LOCATION": "body",
+            "MAX_LENGTH": 5000,
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "transfer_group": {
+            "LOCATION": "body",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "Stripe.stripe@2026-06-24.dahlia",
+      "method_hash": "819a54b0bb61cc0719c10f47da12eafab721fe7c15f8845794a41d1497ea5df4",
+      "output": {
+        "schema": {
+          "properties": {
+            "amount": {
+              "required": true,
+              "type": "integer"
+            },
+            "amount_reversed": {
+              "required": true,
+              "type": "integer"
+            },
+            "created": {
+              "required": true,
+              "type": "integer"
+            },
+            "currency": {
+              "required": true,
+              "type": "string"
+            },
+            "description": {
+              "required": false,
+              "type": "string"
+            },
+            "id": {
+              "required": true,
+              "type": "string"
+            },
+            "livemode": {
+              "required": true,
+              "type": "boolean"
+            },
+            "metadata": {
+              "required": true,
+              "type": "map[STRING]STRING"
+            },
+            "object": {
+              "required": true,
+              "type": "string"
+            },
+            "reversed": {
+              "required": true,
+              "type": "boolean"
+            },
+            "source_type": {
+              "required": false,
+              "type": "string"
+            },
+            "transfer_group": {
+              "required": false,
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "amount_reversed",
+            "created",
+            "currency",
+            "id",
+            "livemode",
+            "metadata",
+            "object",
+            "reversed"
+          ]
+        },
+        "status": 200
+      },
+      "summary": "Create a transfer",
+      "type": "method"
+    }
+  },
+  "version": "2.28.5",
+  "workspace": "swytest"
+}

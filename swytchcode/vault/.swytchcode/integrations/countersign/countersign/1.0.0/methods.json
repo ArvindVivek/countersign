@@ -1,0 +1,8 @@
+{
+  "methods": [
+    {
+      "canonical_id": "countersign.approval.create",
+      "summary": "Record that a person approved one exact ticket"
+    }
+  ]
+}

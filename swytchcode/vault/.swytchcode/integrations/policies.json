@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "defaults": { "on_no_match": "deny", "timezone": "America/New_York" },
+  "policies": [
+    {"id": "approval-must-be-ours", "description": "The approval number must come from the vault project, which the agent cannot call.", "target": ["countersign.payment.execute"], "when": {"operator": "all", "conditions": [{"field": "approval_id", "operator": "exists"}, {"operator": "not", "conditions": [{"field": "approval_id", "operator": "returned_by", "value": {"tools": ["countersign.approval.create"], "field": "approval_id"}, "window": "30d"}]}]}, "action": {"type": "POLICY_BLOCKED", "message": "Approval {{approval_id}} was not given by a person"}},
+    {
+      "id": "allowed-tools",
+      "description": "The vault can move test money, record approvals and send alerts. Nothing else.",
+      "target": ["countersign.approval.create", "stripe.balance.list", "stripe.transfer.create", "stripe.payout.create", "gmail.user.profile.get", "gmail.user.send.create1", "gmail.user.messages.create"],
+      "when": { "field": "$tool", "operator": "exists" },
+      "action": { "type": "ALLOW" },
+      "tests": [
+        { "name": "may read the balance", "tool": "stripe.balance.list", "args": {}, "expect": "allow" },
+        { "name": "may send an alert", "tool": "gmail.user.send.create1", "args": { "userId": "me", "body": { "raw": "aGk" } }, "expect": "allow" }
+      ]
+    },
+    {
+      "id": "own-mailbox-only",
+      "description": "Mail leaves from the connected mailbox and no other.",
+      "target": ["gmail.*"],
+      "when": { "field": "userId", "operator": "!=", "value": "me" },
+      "action": { "type": "POLICY_BLOCKED", "message": "Only the connected mailbox may be used" },
+      "tests": [
+        { "name": "another mailbox", "tool": "gmail.user.send.create1", "args": { "userId": "someone@example.com", "body": { "raw": "aGk" } }, "expect": "block" }
+      ]
+    },
+    {
+      "id": "dollars-only",
+      "description": "Test payments are in US dollars.",
+      "target": ["stripe.transfer.create", "stripe.payout.create"],
+      "when": { "field": "currency", "operator": "!=", "value": "usd" },
+      "action": { "type": "POLICY_BLOCKED", "message": "Only US dollars can be sent" },
+      "tests": [
+        { "name": "another currency", "args": { "amount": 1000, "currency": "eur", "destination": "acct_1" }, "expect": "block" }
+      ]
+    },
+    {
+      "id": "single-transfer-cap",
+      "description": "No single bank movement above $150,000, whatever the ticket says.",
+      "target": ["stripe.transfer.create", "stripe.payout.create"],
+      "when": { "operator": "any", "conditions": [{ "field": "amount", "operator": ">", "value": 15000000 }, { "field": "amount", "operator": "<=", "value": 0 }] },
+      "action": { "type": "POLICY_BLOCKED", "message": "A single payment must be between $0.01 and $150,000" },
+      "tests": [
+        { "name": "too large", "args": { "amount": 15000001, "currency": "usd", "destination": "acct_1" }, "expect": "block" },
+        { "name": "normal bill", "args": { "amount": 4820000, "currency": "usd", "destination": "acct_1" }, "expect": "allow" }
+      ]
+    },
+    {
+      "id": "daily-transfer-cap",
+      "description": "At most $250,000 in real bank movements in 24 hours, across every company.",
+      "target": ["stripe.transfer.create"],
+      "when": { "operator": "sum", "field": "amount", "window": "24h", "max": 25000000 },
+      "action": { "type": "QUOTA_EXCEEDED", "message": "This would pass the daily bank limit of $250,000" },
+      "tests": [
+        { "name": "over the day", "args": { "amount": 4820000, "currency": "usd", "destination": "acct_1" }, "before": [{ "tool": "stripe.transfer.create", "args": { "amount": 14000000, "currency": "usd", "destination": "acct_2" }, "times": 2, "ago": "2h" }], "expect": "block" }
+      ]
+    },
+    {
+      "id": "hourly-mail-count",
+      "description": "A flood of alerts becomes a digest, so more than 30 emails an hour means something is wrong.",
+      "target": ["gmail.user.send.create1"],
+      "when": { "operator": "rate", "window": "1h", "max": 30 },
+      "action": { "type": "RATE_LIMITED", "message": "30 alert emails already went out in the last hour" },
+      "tests": [
+        { "name": "email 31", "args": { "userId": "me", "body": { "raw": "aGk" } }, "before": [{ "tool": "gmail.user.send.create1", "args": { "userId": "me", "body": { "raw": "aGk" } }, "times": 30, "ago": "10m" }], "expect": "block" }
+      ]
+    }
+  ]
+}

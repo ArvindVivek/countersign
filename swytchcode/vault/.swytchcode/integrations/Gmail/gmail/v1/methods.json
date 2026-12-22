@@ -1,0 +1,16 @@
+{
+  "methods": [
+    {
+      "canonical_id": "gmail.user.profile.get",
+      "summary": "gmail.user.profile.get"
+    },
+    {
+      "canonical_id": "gmail.user.send.create1",
+      "summary": "gmail.user.send.create1"
+    },
+    {
+      "canonical_id": "gmail.user.messages.create",
+      "summary": "gmail.user.messages.create"
+    }
+  ]
+}

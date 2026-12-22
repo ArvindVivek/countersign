@@ -1,0 +1,344 @@
+VERSION: 2.0.2
+DEFAULTS:
+  bearer_token: BEARER <ACCESS_TOKEN>
+  w_base_url: https://gmail.googleapis.com
+METHODS:
+  gmail.user.profile.get:
+    SUMMARY: Gets the current user's Gmail profile.
+    DESC: Gets the current user's Gmail profile.
+    HTTP:
+      METHOD: GET
+      ENDPOINT: /gmail/v1/users/{userId}/profile
+      HEADERS:
+        Authorization: bearer_token
+      CONTENT_TYPE: application/json
+      ACCEPT: application/json
+    SECURITY:
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.compose
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.compose
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.metadata
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.metadata
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.readonly
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.readonly
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+      - userId:
+          TYPE: STRING
+          REQUIRED: true
+          LOCATION: path
+          DEFAULT: me
+    RETURNS:
+      - RETURNTYPE: STRUCT(Profile)
+        RETURNVAR: gmail_user_profile_get
+        STATUS: 200
+    CANONICAL_ID: gmail.user.profile.get
+  gmail.user.send.create1:
+    SUMMARY: Sends the specified message to the recipients in the `To`, `Cc`, and `Bcc` headers
+    DESC: Sends the specified message to the recipients in the `To`, `Cc`, and `Bcc` headers. For more information, see [Create and send email messages](https://developers.google.com/workspace/gmail/api/guides/sending).
+    HTTP:
+      METHOD: POST
+      ENDPOINT: /gmail/v1/users/{userId}/messages/send
+      HEADERS:
+        Content-Type: message/cpim
+        Authorization: bearer_token
+      CONTENT_TYPE: message/cpim
+      ACCEPT: application/json
+      BODY:
+        TYPE: STRUCT(Message)
+    SECURITY:
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.addons.current.action.compose
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.addons.current.action.compose
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.compose
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.compose
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.send
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.send
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+      - userId:
+          TYPE: STRING
+          REQUIRED: true
+          LOCATION: path
+          DEFAULT: me
+      - body:
+          TYPE: STRUCT(Message)
+          REQUIRED: false
+          LOCATION: body
+    RETURNS:
+      - RETURNTYPE: STRUCT(Message)
+        RETURNVAR: gmail_user_send_create1
+        STATUS: 200
+    CANONICAL_ID: gmail.user.send.create1
+  gmail.user.messages.create:
+    SUMMARY: Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification
+    DESC: Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification. Does not send a message. For more information, see [Create and send email messages](https://developers.google.com/workspace/gmail/api/guides/sending).
+    HTTP:
+      METHOD: POST
+      ENDPOINT: /gmail/v1/users/{userId}/messages
+      HEADERS:
+        Content-Type: message/cpim
+        Authorization: bearer_token
+      CONTENT_TYPE: message/cpim
+      ACCEPT: application/json
+      BODY:
+        TYPE: STRUCT(Message)
+    SECURITY:
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://mail.google.com/
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.insert
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.insert
+      - Oauth2:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+        Oauth2c:
+          type: oauth2
+          scopes:
+            - https://www.googleapis.com/auth/gmail.modify
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+      - userId:
+          TYPE: STRING
+          REQUIRED: true
+          LOCATION: path
+          DEFAULT: me
+      - deleted:
+          TYPE: BOOL
+          REQUIRED: false
+          LOCATION: query
+          DEFAULT: false
+      - internalDateSource:
+          TYPE: STRING
+          REQUIRED: false
+          LOCATION: query
+          ENUM:
+            - receivedTime
+            - dateHeader
+          DEFAULT: receivedTime
+      - body:
+          TYPE: STRUCT(Message)
+          REQUIRED: false
+          LOCATION: body
+    RETURNS:
+      - RETURNTYPE: STRUCT(Message)
+        RETURNVAR: gmail_user_messages_create
+        STATUS: 200
+    CANONICAL_ID: gmail.user.messages.create
+STRUCTS:
+  Profile:
+    - name: emailAddress
+      TYPE: STRING
+      REQUIRED: false
+      comment: The user's email address.
+    - name: historyId
+      TYPE: STRING
+      REQUIRED: false
+      FORMAT: uint64
+      comment: The ID of the mailbox's current history record.
+    - name: messagesTotal
+      TYPE: INT
+      REQUIRED: false
+      FORMAT: int32
+      comment: The total number of messages in the mailbox.
+    - name: threadsTotal
+      TYPE: INT
+      REQUIRED: false
+      FORMAT: int32
+      comment: The total number of threads in the mailbox.
+  Message:
+    - name: classificationLabelValues
+      TYPE: "[]STRUCT(ClassificationLabelValue)"
+      REQUIRED: false
+      comment: Classification Label values on the message. Available Classification Label schemas can be queried using the Google Drive Labels API. Each classification label ID must be unique. If duplicate IDs are provided, only one will be retained, and the selection is arbitrary. Only used for Google Workspace accounts. There's a limit of 20 Classification Label values per request. If the Classification Label values exceeds the maximum allowed number, the request fails.
+    - name: historyId
+      TYPE: STRING
+      REQUIRED: false
+      FORMAT: uint64
+      comment: The ID of the last history record that modified this message.
+    - name: id
+      TYPE: STRING
+      REQUIRED: false
+      comment: The immutable ID of the message.
+    - name: internalDate
+      TYPE: STRING
+      REQUIRED: false
+      FORMAT: int64
+      comment: The internal message creation timestamp (epoch ms), which determines ordering in the inbox. For normal SMTP-received email, this represents the time the message was originally accepted by Google, which is more reliable than the `Date` header. However, for API-migrated mail, it can be configured by client to be based on the `Date` header.
+    - name: labelIds
+      TYPE: "[]STRING"
+      REQUIRED: false
+      comment: List of IDs of labels applied to this message.
+    - name: payload
+      TYPE: STRUCT(MessagePart)
+      REQUIRED: false
+      comment: The parsed email structure in the message parts.
+    - name: raw
+      TYPE: STRING
+      REQUIRED: false
+      FORMAT: byte
+      comment: The entire email message in an RFC 2822 formatted and base64url encoded string. Returned in `messages.get` and `drafts.get` responses when the `format=RAW` parameter is supplied. @required gmail.users.drafts.create gmail.users.drafts.update
+    - name: sizeEstimate
+      TYPE: INT
+      REQUIRED: false
+      FORMAT: int32
+      comment: Estimated size in bytes of the message.
+    - name: snippet
+      TYPE: STRING
+      REQUIRED: false
+      comment: A short part of the message text.
+    - name: threadId
+      TYPE: STRING
+      REQUIRED: false
+      comment: "The ID of the thread the message belongs to. To add a message or draft to a thread, the following criteria must be met: 1. The requested `threadId` must be specified on the `Message` or `Draft.Message` you supply with your request. 2. The `References` and `In-Reply-To` headers must be set in compliance with the [RFC 2822](https://tools.ietf.org/html/rfc2822) standard. 3. The `Subject` headers must match. "
+  ClassificationLabelValue:
+    - name: fields
+      TYPE: "[]STRUCT(ClassificationLabelFieldValue)"
+      REQUIRED: false
+      comment: Field values for the given classification label ID.
+    - name: labelId
+      TYPE: STRING
+      REQUIRED: false
+      comment: Required. The canonical or raw alphanumeric classification label ID. Maps to the ID field of the Google Drive Label resource.
+  MessagePart:
+    - name: body
+      TYPE: STRUCT(MessagePartBody)
+      REQUIRED: false
+      comment: The message part body for this part, which may be empty for container MIME message parts.
+    - name: filename
+      TYPE: STRING
+      REQUIRED: false
+      comment: The filename of the attachment. Only present if this message part represents an attachment.
+    - name: headers
+      TYPE: "[]STRUCT(MessagePartHeader)"
+      REQUIRED: false
+      comment: List of headers on this message part. For the top-level message part, representing the entire message payload, it will contain the standard RFC 2822 email headers such as `To`, `From`, and `Subject`.
+    - name: mimeType
+      TYPE: STRING
+      REQUIRED: false
+      comment: The MIME type of the message part.
+    - name: partId
+      TYPE: STRING
+      REQUIRED: false
+      comment: The immutable ID of the message part.
+    - name: parts
+      TYPE: "[]STRUCT(MessagePart)"
+      REQUIRED: false
+      comment: The child MIME message parts of this part. This only applies to container MIME message parts, for example `multipart/*`. For non- container MIME message part types, such as `text/plain`, this field is empty. For more information, see RFC 1521.
+  ClassificationLabelFieldValue:
+    - name: fieldId
+      TYPE: STRING
+      REQUIRED: false
+      comment: Required. The field ID for the Classification Label Value. Maps to the ID field of the Google Drive `Label.Field` object.
+    - name: selection
+      TYPE: STRING
+      REQUIRED: false
+      comment: Selection choice ID for the selection option. Should only be set if the field type is `SELECTION` in the Google Drive `Label.Field` object. Maps to the id field of the Google Drive `Label.Field.SelectionOptions` resource.
+  MessagePartBody:
+    - name: attachmentId
+      TYPE: STRING
+      REQUIRED: false
+      comment: When present, contains the ID of an external attachment that can be retrieved in a separate `messages.attachments.get` request. When not present, the entire content of the message part body is contained in the data field.
+    - name: data
+      TYPE: STRING
+      REQUIRED: false
+      FORMAT: byte
+      comment: The body data of a MIME message part as a base64url encoded string. May be empty for MIME container types that have no message body or when the body data is sent as a separate attachment. An attachment ID is present if the body data is contained in a separate attachment.
+    - name: size
+      TYPE: INT
+      REQUIRED: false
+      FORMAT: int32
+      comment: Number of bytes for the message part data (encoding notwithstanding).
+  MessagePartHeader:
+    - name: name
+      TYPE: STRING
+      REQUIRED: false
+      comment: The name of the header before the `:` separator. For example, `To`.
+    - name: value
+      TYPE: STRING
+      REQUIRED: false
+      comment: The value of the header after the `:` separator. For example, `someuser@example.com`.

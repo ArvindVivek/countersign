@@ -1,0 +1,50 @@
+VERSION: 2.0.2
+DEFAULTS:
+  api_key: <API_KEY>
+  w_base_url: http://localhost:3000
+METHODS:
+  countersign.approval.create:
+    SUMMARY: Record that a person approved one exact ticket
+    HTTP:
+      METHOD: POST
+      ENDPOINT: /api/vault/approval
+      HEADERS:
+        Content-Type: application/json
+      CONTENT_TYPE: application/json
+      ACCEPT: application/json
+      BODYTYPE: json
+    SECURITY:
+    - apiKeyAuth:
+        type: apiKey
+        in: header
+        name: x-vault-key
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+    - ticket_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - approver_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - card_fingerprint:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - workspace_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    RETURNS:
+    - RETURNTYPE: STRUCT(approval_id)
+      RETURNVAR: result
+      STATUS: 200
+    CANONICAL_ID: countersign.approval.create
+STRUCTS:
+  approval_id:
+  - name: approval_id
+    TYPE: STRING
+    REQUIRED: true
