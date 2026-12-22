@@ -6,7 +6,7 @@ export type Rail = "stripe_sandbox" | "practice_bank";
  * both, this call moved nothing. "unknown": no clear answer came back, so the bank may have taken it.
  */
 export type BankResult = { ok: true; externalId: string; payoutId: string | null } | { ok: false; why: "blocked" | "refused" | "unknown"; said: string };
-export interface BankOrder { paymentId: string; ticketId: string; amountCents: number; stripeAccountId: string | null; rail: Rail; note: string }
+export interface BankOrder { paymentId: string; ticketId: string; amountCents: number; stripeAccountId: string | null; rail: Rail; note: string; approvalId: string | null }
 
 /** Test money moves through Stripe only when the vendor has a test account and this server holds a Stripe test key. */
 export const pickRail = (stripeAccountId: string | null): Rail =>
@@ -27,7 +27,8 @@ export async function sendMoney(o: BankOrder): Promise<BankResult> {
   if (o.rail === "practice_bank") return { ok: true, externalId: `pb_${o.paymentId}`, payoutId: null };
   if (!o.stripeAccountId) return { ok: false, why: "blocked", said: "This vendor has no test bank account." };
   const transfer = await swy("vault", "stripe.transfer.create", {
-    body: { amount: o.amountCents, currency: "usd", destination: o.stripeAccountId, description: o.note, metadata: { payment_id: o.paymentId, ticket_id: o.ticketId } },
+    body: { amount: o.amountCents, currency: "usd", destination: o.stripeAccountId, description: o.note, // A rule in the vault project checks this against the approvals it recorded.
+      metadata: { payment_id: o.paymentId, ticket_id: o.ticketId, approval_id: o.approvalId ?? "not needed" } },
     headers: { ...FORM, "Idempotency-Key": `countersign-${o.ticketId}-transfer` },
   });
   const t = transfer.kind === "ok" && transfer.status === 200 ? (transfer.data as { id?: string; livemode?: boolean }) : null;

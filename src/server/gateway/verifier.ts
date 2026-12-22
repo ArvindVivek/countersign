@@ -240,8 +240,8 @@ const TRIES = ["payment_sending", "payment_unknown", "payment_waiting"];
 /** Hands a waiting payment to the bank. Calling it again is safe, so this is also how a stuck payment is retried. */
 export async function release(workspaceId: string, paymentId: string): ReturnType<Verifier["release"]> {
   const d = await db();
-  const [row] = await d.select({ p: payments, stripe: accounts.stripeAccountId, vendor: vendors.name, invoice: cases.invoiceNumber, w: workspaces })
-    .from(payments).innerJoin(accounts, eq(accounts.id, payments.accountId)).innerJoin(vendors, eq(vendors.id, payments.vendorId))
+  const [row] = await d.select({ p: payments, stripe: accounts.stripeAccountId, vendor: vendors.name, invoice: cases.invoiceNumber, w: workspaces, approvalId: tickets.approvalId })
+    .from(payments).innerJoin(accounts, eq(accounts.id, payments.accountId)).leftJoin(tickets, eq(tickets.id, payments.ticketId)).innerJoin(vendors, eq(vendors.id, payments.vendorId))
     .innerJoin(cases, eq(cases.id, payments.caseId)).innerJoin(workspaces, eq(workspaces.id, payments.workspaceId))
     .where(and(eq(payments.workspaceId, workspaceId), eq(payments.id, paymentId)));
   if (!row) return no("unknown_payment", "There is no such payment.");
@@ -253,7 +253,7 @@ export async function release(workspaceId: string, paymentId: string): ReturnTyp
   if (isRefusal(now)) return now;
 
   const tell = (type: string, title: string) => record(workspaceId, { caseId: p.caseId, actor: "code", type, title, data: { paymentId } });
-  const order = { paymentId, ticketId: p.ticketId, amountCents: p.amountCents, stripeAccountId: row.stripe, note: `${row.vendor}${row.invoice ? ` invoice ${row.invoice}` : ""}` };
+  const order = { paymentId, ticketId: p.ticketId, amountCents: p.amountCents, stripeAccountId: row.stripe, approvalId: row.approvalId, note: `${row.vendor}${row.invoice ? ` invoice ${row.invoice}` : ""}` };
   let rail = p.rail, unsure = false;
   if (rail === "stripe_sandbox") {
     const [last] = await d.select({ type: journal.type }).from(journal).where(and(eq(journal.workspaceId, workspaceId), inArray(journal.type, TRIES), sql`${journal.data}->>'paymentId' = ${paymentId}`)).orderBy(desc(journal.seq)).limit(1);
@@ -293,8 +293,8 @@ function nextWorkday(iso: string): string {
 }
 
 /**
- * A person's approval. With Swytchcode it is recorded through the vault project, so the agent project can check that the
- * approval number really came from there. The agent has no tool that makes one.
+ * A person's approval. With Swytchcode it is recorded through the vault project, and the vault's own rules check the approval
+ * number again when the bank is asked to pay. The agent has no tool that makes one.
  */
 export async function requestApproval(ctx: { workspaceId: string; caseId?: string | null; attack?: string | null }, ticketId: string, approverId: string, cardFingerprint: string): Promise<GateResult<{ approvalId: string }>> {
   const tool = "countersign.approval.create";
