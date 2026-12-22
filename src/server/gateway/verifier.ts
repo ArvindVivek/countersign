@@ -5,9 +5,9 @@ import { db, type Db } from "@/db/client";
 import { accounts, cases, facts, gateEvents, journal, messages, orders, payments, people, receipts, tickets, vendors, workspaces } from "@/db/schema";
 import type { ExecuteRequest, GateResult, Verifier } from "@/server/contracts";
 import { newId } from "@/server/ids";
-import { record } from "@/server/journal";
+import { record, recordIn } from "@/server/journal";
 import { alarmWorks } from "./alerts";
-import { pickRail, sendMoney } from "./bank";
+import { pickRail, sendMoney, type Rail } from "./bank";
 import { finish, type Outcome } from "./events";
 import { dollars } from "./format";
 import { handledBy, settleStored } from "./proof";
@@ -236,6 +236,23 @@ export async function executeTicket(workspaceId: string, req: ExecuteRequest): R
 
 /** What the last try told us. "sending" with nothing after it means that try never came back. */
 const TRIES = ["payment_sending", "payment_unknown", "payment_waiting"];
+/** Longer than one try can take (two bank calls of at most 45 seconds), so a younger "sending" is still on its way. */
+const TRY_MS = 100_000;
+
+/** One try at a time. Two servers may both want to send this payment, so the check and the note happen under the workspace lock. */
+async function startTry(workspaceId: string, paymentId: string, title: string): Promise<"running" | "closed" | { rail: Rail; unsure: boolean }> {
+  return (await db()).transaction(async (tx) => {
+    await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("update");
+    const [p] = await tx.select().from(payments).where(and(eq(payments.workspaceId, workspaceId), eq(payments.id, paymentId)));
+    if (p.state !== "waiting") return "closed";
+    if (p.rail !== "stripe_sandbox") return { rail: p.rail, unsure: false };
+    const [last] = await tx.select({ type: journal.type, data: journal.data }).from(journal).where(and(eq(journal.workspaceId, workspaceId), inArray(journal.type, TRIES), sql`${journal.data}->>'paymentId' = ${paymentId}`)).orderBy(desc(journal.seq)).limit(1);
+    // Real time, not the company's clock: this is about how long our own server has been waiting.
+    if (last?.type === "payment_sending" && Date.now() - Number(last.data.startedAt ?? 0) < TRY_MS) return "running";
+    await recordIn(tx, workspaceId, { caseId: p.caseId, actor: "code", type: "payment_sending", title, data: { paymentId, startedAt: Date.now() } });
+    return { rail: p.rail, unsure: Boolean(last) && last.type !== "payment_waiting" };
+  });
+}
 
 /** Hands a waiting payment to the bank. Calling it again is safe, so this is also how a stuck payment is retried. */
 export async function release(workspaceId: string, paymentId: string): ReturnType<Verifier["release"]> {
@@ -256,9 +273,10 @@ export async function release(workspaceId: string, paymentId: string): ReturnTyp
   const order = { paymentId, ticketId: p.ticketId, amountCents: p.amountCents, stripeAccountId: row.stripe, approvalId: row.approvalId, note: `${row.vendor}${row.invoice ? ` invoice ${row.invoice}` : ""}` };
   let rail = p.rail, unsure = false;
   if (rail === "stripe_sandbox") {
-    const [last] = await d.select({ type: journal.type }).from(journal).where(and(eq(journal.workspaceId, workspaceId), inArray(journal.type, TRIES), sql`${journal.data}->>'paymentId' = ${paymentId}`)).orderBy(desc(journal.seq)).limit(1);
-    unsure = Boolean(last) && last.type !== "payment_waiting";
-    await tell("payment_sending", `Asked the test bank to send ${dollars(p.amountCents)} to ${row.vendor}`);
+    const start = await startTry(workspaceId, paymentId, `Asked the test bank to send ${dollars(p.amountCents)} to ${row.vendor}`);
+    if (start === "running") return no(BANK_UNKNOWN, UNKNOWN_TEXT);
+    if (start === "closed") return no("payment_closed", "This payment was just changed. Look at it again.");
+    ({ rail, unsure } = start);
   }
   let r = await sendMoney({ ...order, rail });
   // A rule that stops this try says nothing about an earlier one that never answered.
@@ -277,10 +295,17 @@ export async function release(workspaceId: string, paymentId: string): ReturnTyp
     await tell("payment_waiting", `The bank did not take ${dollars(p.amountCents)} for ${row.vendor}. The payment is waiting`);
     return no(BANK_DOWN, "The bank did not take this payment. It is waiting, no money moved, and it can be tried again.");
   }
-  const [clock] = await d.select({ simNow: workspaces.simNow }).from(workspaces).where(eq(workspaces.id, workspaceId));
-  const moved = await d.update(payments).set({ state: "sent", externalId: r.externalId, payoutId: r.payoutId, sentAt: clock.simNow }).where(and(eq(payments.id, paymentId), eq(payments.state, "waiting"), eq(payments.rail, rail))).returning({ id: payments.id });
-  if (moved.length) {
-    const late = rail === "stripe_sandbox" && !r.payoutId ? ". It is in their test balance; the last step to their bank is still open" : "";
+  // The money has left, so the record says so even when a freeze came in while the bank was working.
+  const sent = r;
+  const moved = await d.transaction(async (tx) => {
+    const [clock] = await tx.select({ simNow: workspaces.simNow }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("update");
+    const [was] = await tx.select({ state: payments.state }).from(payments).where(eq(payments.id, paymentId)).for("update");
+    if (was.state !== "waiting" && was.state !== "frozen") return null;
+    await tx.update(payments).set({ state: "sent", rail, externalId: sent.externalId, payoutId: sent.payoutId, sentAt: clock.simNow, ...(was.state === "frozen" && { checkDueAt: nextWorkday(clock.simNow) }) }).where(eq(payments.id, paymentId));
+    return was.state;
+  });
+  if (moved) {
+    const late = rail === "stripe_sandbox" && !r.payoutId ? ". It is in their test balance; the last step to their bank is still open" : moved === "frozen" ? ". It left before the freeze could stop it" : "";
     await record(workspaceId, { caseId: p.caseId, actor: "code", type: "payment_sent", title: `${dollars(p.amountCents)} sent to ${row.vendor}${late}`, data: { paymentId, ticketId: p.ticketId, rail, externalId: r.externalId, payoutId: r.payoutId } });
   }
   return { ok: true, paymentId };

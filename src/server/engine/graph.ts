@@ -264,6 +264,7 @@ async function release(st: S): Promise<Step> {
     if (res.decision !== "allowed" && !(now?.ticketId === t.id && ["sent", "arrived"].includes(now.state))) return holdWith(st, s, res.message);
   }
   const p = await paymentOf(st.ws, s.c.id);
+  if (p && !["waiting", "sent", "arrived"].includes(p.state)) return holdWith(st, s, "This payment was stopped.");
   if (!p || p.state === "waiting") return holdWith(st, s, p ? "This payment is still waiting at the bank." : "The payment was accepted but has no record yet. Do not send it again.");
   await updateCase(st.ws, s.c.id, { status: "paid", ...(s.c.plan?.action === "hold" && { plan: { action: "pay" as const, why: "The bank took this payment.", by: "code" as const } }) });
   await note(st.ws, s.c.id, gate.kind === "swytchcode" ? "swytchcode" : "code", "paid", `${usd(p.amountCents)} sent to the account ending ${s.accounts.find((a) => a.id === p.accountId)?.last4}`, { paymentId: p.id, ticketId: t.id, gateEventId });
@@ -276,7 +277,7 @@ async function watch(st: S): Promise<Step> {
   const [[t], [p]] = await Promise.all([
     d.select().from(tickets).where(eq(tickets.id, st.ticketId!)), d.select().from(payments).where(and(eq(payments.workspaceId, st.ws), eq(payments.ticketId, st.ticketId!))),
   ]);
-  if (t.firstPayment || p.amountCents >= s.w.settings.autoPayUnderCents) {
+  if (t.firstPayment || p.checkDueAt || p.amountCents >= s.w.settings.autoPayUnderCents) {
     const checkDueAt = p.checkDueAt ?? nextBusinessDay(p.sentAt ?? s.at);
     await d.update(payments).set({ checkDueAt }).where(eq(payments.id, p.id));
     await note(st.ws, s.c.id, "code", "watch", `We will ask ${s.who} on ${new Date(checkDueAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" })} whether the money arrived`, { paymentId: p.id, checkDueAt });

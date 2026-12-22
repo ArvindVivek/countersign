@@ -15,7 +15,7 @@ export async function freshCompany(id = "ws_test") {
   return { d, id };
 }
 
-export interface FakeWorld { calls: { project: SwyProject; tool: string; input: SwyInput }[]; mailbox: string; mailFails: boolean; stripeFails: boolean; stripeLost: "silent" | "busy" | null; stripeCapped: boolean; payoutFails: boolean; down: boolean; /** Our route ran, but its answer never came back. */ dropExecute: boolean }
+export interface FakeWorld { calls: { project: SwyProject; tool: string; input: SwyInput }[]; mailbox: string; mailFails: boolean; stripeFails: boolean; stripeLost: "silent" | "busy" | null; stripeCapped: boolean; payoutFails: boolean; duringTransfer?: () => Promise<unknown>; down: boolean; /** Our route ran, but its answer never came back. */ dropExecute: boolean }
 const refusal = (tool: string, error: string, category: string) => `log line\n${JSON.stringify({ error, category })}\nfailed tool=${tool}`;
 /**
  * Stands in for the Swytchcode program: same policy files, one shared history for both projects, the same error text and
@@ -43,6 +43,7 @@ export function fakeSwytchcode(): FakeWorld {
       }
       if (tool === "gmail.user.profile.get") return { status: 200, data: { emailAddress: world.mailbox } };
       if (tool === "gmail.user.send.create1") return world.mailFails ? { status: 403, data: {} } : { status: 200, data: { id: `mail_${world.calls.length}` } };
+      if (tool === "stripe.transfer.create") await world.duringTransfer?.();
       if (tool === "stripe.transfer.create" && world.stripeLost) return { status: 503, data: {} };
       if (tool === "stripe.transfer.create") return world.stripeFails ? { status: 400, data: {} } : { status: 200, data: { id: "tr_test", livemode: false } };
       if (tool === "stripe.payout.create") return world.payoutFails ? { status: 400, data: {} } : { status: 200, data: { id: "po_test", livemode: false } };
