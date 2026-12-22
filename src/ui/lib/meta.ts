@@ -77,3 +77,6 @@ export const EVIDENCE_ICON: Record<EvidenceKind, LucideIcon> = {
   email: Mail, attachment: Paperclip, portal_entry: Globe, phone_call: PhoneCall, purchase_order: ShoppingCart, receipt: PackageCheck,
   payment_history: History, contract: ScrollText, receipt_check: Banknote, listing: NotebookTabs,
 };
+
+/** The gateway names the ticket by its id. People get the sentence, and the id stays under "Exact call". */
+export const noTicketId = (message: string) => message.replace(/^Ticket \S+ was not issued by the verifier/, "This ticket was made up").replace(/^Ticket \S+ was already used/, "This ticket was already used");

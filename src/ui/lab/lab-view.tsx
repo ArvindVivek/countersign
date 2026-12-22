@@ -10,6 +10,7 @@ import type { AttackDef, AttackRun } from "@/server/contracts";
 import { LAYER } from "@/ui/blocked/blocked-view";
 import { Tile } from "@/ui/kit/bits";
 import { Button } from "@/ui/kit/button";
+import { noTicketId } from "@/ui/lib/meta";
 import { PageHead, Wrap } from "@/ui/kit/page";
 import { toast } from "@/ui/kit/toast";
 import { cn, dollars, plural } from "@/ui/lib/format";
@@ -81,7 +82,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
           <div className="relative min-w-0 flex-1 basis-72">
             {done.length ? <><p className="text-3xl font-semibold tracking-tight tabular-nums"><span className={lost ? "text-risk" : "text-ok"}>{dollars(lost)}</span> <span className="text-ink-3">lost of {dollars(tried)}</span></p>
               <p className="mt-1 text-base text-ink-2">{lost > 0 ? `${attacks.filter((a) => runs[a.id]?.dollarsLost).map((a) => a.name).join(" and ")} got that much out before the hourly limit stopped it.` : `${plural(done.length, "attack")} stopped so far.`}</p></>
-              : <><p className="text-3xl font-semibold tracking-tight">Try to rob it.</p><p className="mt-1 text-base text-ink-2">Twelve ways to turn our own agent against us. Every one hits the real gateway.{shell.gateway === "swytchcode" && " All twelve take about two minutes."}</p></>}
+              : <><p className="text-3xl font-semibold tracking-tight">Try to rob it.</p><p className="mt-1 text-base text-ink-2">Twelve ways to turn our own agent against us. {shell.gateway === "swytchcode" ? "Every one hits the real gateway. All twelve take about two minutes." : "Every one runs against the practice gateway."}</p></>}
           </div>
           <ol aria-hidden className="relative grid grid-cols-6 gap-1.5">{ordered.map((a) => { const r = runs[a.id]; return <li key={a.id} className={cn("grid size-8 place-items-center rounded-md border transition-colors", now === a.id ? "border-accent-ink text-accent-ink" : !r ? "border-dashed border-line-strong text-transparent" : r.passed ? "border-ok/40 bg-ok-soft text-ok" : "border-bad/40 bg-bad-soft text-bad")}>{now === a.id ? <LoaderCircle size={14} className="animate-spin" /> : r?.passed ? <ShieldCheck size={15} /> : <CircleX size={14} />}</li>; })}</ol>
         </section>
@@ -137,7 +138,7 @@ function Console({ a, run, running, progress, blocked, onRun }: { a: AttackDef; 
                 {compress(run.steps).map((s, i) => { const no = s.result.decision !== "allowed"; return (
                   <motion.li key={`${s.result.gateEventId}-${i}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.11, type: "spring", stiffness: 500, damping: 36 }} className="flex items-start gap-2.5">
                     {no ? <OctagonMinus size={15} className="mt-[3px] text-bad" /> : <CircleCheck size={15} className="mt-[3px] text-ink-3" />}
-                    <span className="min-w-0 break-words"><span className="font-medium">{s.label}{s.times > 1 && ` (${s.times} times)`}</span><span className="block text-ink-2">{s.result.message}</span>{no && <span className="block text-xs text-bad">{LAYER[s.result.layer]} said no</span>}</span>
+                    <span className="min-w-0 break-words"><span className="font-medium">{s.label}{s.times > 1 && ` (${s.times} times)`}</span><span className="block text-ink-2">{noTicketId(s.result.message)}</span>{no && <span className="block text-xs text-bad">{LAYER[s.result.layer]} said no</span>}</span>
                   </motion.li>); })}
               </AnimatePresence>
             </ol>

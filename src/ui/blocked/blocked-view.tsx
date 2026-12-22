@@ -7,7 +7,7 @@ import { Empty, Segmented, Tile } from "@/ui/kit/bits";
 import { buttonClass } from "@/ui/kit/button";
 import { PageHead, Wrap } from "@/ui/kit/page";
 import { cn, money, time } from "@/ui/lib/format";
-import { TONE_SOFT, TONE_TEXT, toolName } from "@/ui/lib/meta";
+import { noTicketId, TONE_SOFT, TONE_TEXT, toolName } from "@/ui/lib/meta";
 
 export const LAYER: Record<GateLayer, string> = { swytchcode: "Swytchcode", verifier: "Our verifier", local_policy: "Practice gateway" };
 const DECISION = { allowed: { label: "Allowed", tone: "ok", icon: CircleCheck }, blocked: { label: "Blocked", tone: "bad", icon: OctagonMinus }, error: { label: "Failed safely", tone: "warn", icon: CircleAlert } } as const;
@@ -32,7 +32,7 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
               <details className="card group overflow-hidden">
                 <summary data-row="" className="flex items-center gap-4 p-4 outline-offset-[-2px] hover:bg-hover">
                   <Tile icon={d.icon} size={36} className={cn(TONE_SOFT[d.tone], TONE_TEXT[d.tone])} />
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{toolName(e.tool)}{amount && <span className="font-medium text-ink-2 tabular-nums"> {amount}</span>}</span><span className="block break-words text-ink-2">{e.message}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{toolName(e.tool)}{amount && <span className="font-medium text-ink-2 tabular-nums"> {amount}</span>}</span><span className="block break-words text-ink-2">{noTicketId(e.message)}</span></span>
                   <span className="shrink-0 text-right text-xs text-ink-3 max-sm:hidden"><span className="block">{e.decision === "allowed" ? "Allowed" : `${LAYER[e.layer]} said no`}</span><time>{time(e.at)}</time></span>
                   <ChevronRight size={16} className="text-ink-3 transition-transform group-open:rotate-90" />
                 </summary>
