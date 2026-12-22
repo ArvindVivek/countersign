@@ -17,7 +17,7 @@ const PORT = 3210, READER_PORT = 18090, READER = `http://127.0.0.1:${READER_PORT
 const GGUF = process.env.READER_GGUF || path.join(homedir(), "models/countersign-reader/tuned-q8.gguf");
 const only = process.argv.includes("--check");
 Object.assign(process.env, {
-  GATEWAY: "swytchcode", LLM_MODE: "live", LLM_RECORD: "", PRIVATE_DEMO: "1", APP_URL: `http://localhost:${PORT}`,
+  GATEWAY: "swytchcode", LLM_MODE: "live", LLM_RECORD: "", PRIVATE_DEMO: "1", APP_URL: `http://127.0.0.1:${PORT}`,
   READER_BASE_URL: `${READER}/v1`, READER_MODEL: "countersign-reader", AGENT_MODEL: "", DATABASE_URL: "", LOCAL_DB: "memory",
 });
 
@@ -82,7 +82,8 @@ async function main() {
   }));
   if (only || results.includes(false)) { stop(); process.exit(results.includes(false) ? 1 : 0); }
   if (spawnSync("npx", ["next", "build"], { stdio: ["ignore", "ignore", "inherit"] }).status !== 0) { stop(); process.exit(1); }
-  app = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: "inherit" });
+  // This computer only: anyone who can open this server can read the project mailbox through it.
+  app = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(PORT)], { stdio: "inherit" });
   app.on("exit", (code) => { stop(); process.exit(code ?? 0); });
   console.log(`\nOpen http://localhost:${PORT}/start. Press Ctrl+C here to stop everything.`);
 }
