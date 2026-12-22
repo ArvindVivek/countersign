@@ -21,6 +21,10 @@ const AROUND: { icon: LucideIcon; name: string; text: string }[] = [
   { icon: Check, name: "The rule", text: "Plain code. Counts who could be lying." }, { icon: Lock, name: "The gate", text: "Swytchcode checks every call to the bank." }, { icon: UserRound, name: "A person", text: "Makes the calls and approves large payments." },
 ];
 
+/** Which model did an agent's last job, and whether that answer was saved from an earlier run. */
+const MODELS: Record<string, string> = { "gemma-4-31b-it": "Gemma 4 31B, hosted by Adaption", "countersign-reader": "Our own Qwen3.5-4B, trained with Adaption" };
+const modelText = (s: AgentStats) => (s.mode === "rules" ? "Plain code, no model" : `${MODELS[s.model!] ?? s.model}, ${s.mode === "live" ? "live" : "saved answer"}`);
+
 export function AgentsView({ agents, events, number }: { agents: AgentStats[]; events: LiveEvent[]; number: number | null }) {
   return (
     <Wrap className="gap-6">
@@ -28,7 +32,7 @@ export function AgentsView({ agents, events, number }: { agents: AgentStats[]; e
       <section aria-label="The four agents" className="card overflow-hidden">
         <ul>{AGENTS.map((a) => { const s = agents.find((x) => x.id === a.id); return (
           <li key={a.id} className="grid items-center gap-x-6 gap-y-3 border-b border-line px-5 py-4 last:border-b-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_auto]">
-            <span className="flex min-w-0 items-center gap-3"><Tile icon={a.icon} size={36} /><span className="min-w-0"><span className="block text-base font-semibold">{a.name}</span><span className="block text-ink-2">{a.does}</span></span></span>
+            <span className="flex min-w-0 items-center gap-3"><Tile icon={a.icon} size={36} /><span className="min-w-0"><span className="block text-base font-semibold">{a.name}</span><span className="block text-ink-2">{a.does}</span>{s?.model && <span className="block text-xs text-ink-3">{modelText(s)}</span>}</span></span>
             <span className="grid gap-1 text-ink-2 sm:grid-cols-2 sm:gap-4"><span className="flex items-center gap-2"><Check size={14} className="text-ok" />{a.can}</span><span className="flex items-center gap-2"><X size={14} className="text-bad" />Never: {a.never[0].toLowerCase() + a.never.slice(1)}</span></span>
             <span className="text-ink-3 lg:w-24 lg:text-right"><b className="text-base font-semibold text-ink tabular-nums">{(s?.jobs ?? 0).toLocaleString("en-US")}</b> {s?.jobs === 1 ? "job" : "jobs"}</span>
           </li>); })}</ul>

@@ -1,18 +1,21 @@
 "use client";
-import { Columns2, Filter, Inbox, Kanban, List } from "lucide-react";
+import { Columns2, Filter, Inbox, Kanban, List, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition, type ReactNode, useEffect } from "react";
+import { pullInbox } from "@/app/actions";
 import type { RequestKind } from "@/core/types";
 import type { CaseRow, LiveEvent, PaymentRow } from "@/server/contracts";
 import { Avatar, Empty, Pill, Segmented } from "@/ui/kit/bits";
-import { buttonClass } from "@/ui/kit/button";
+import { Button, buttonClass } from "@/ui/kit/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Tip } from "@/ui/kit/overlay";
 import { CaseSkeleton, ListCard, PageHead, Wrap } from "@/ui/kit/page";
 import { SealMark } from "@/ui/kit/seal";
 import { cn, money } from "@/ui/lib/format";
 import { GROUPS, KIND, groupOf, rowLook, type GroupId } from "@/ui/lib/meta";
 import { useWide } from "@/ui/lib/prefs";
+import { useWork } from "@/ui/live/work";
+import { useShell } from "@/ui/shell/context";
 import { Activity, PaidByWeek, Totals } from "./dashboard";
 
 type View = "list" | "split" | "board";
@@ -24,6 +27,7 @@ export function RequestsView({ rows, paid, recent, pane, open }: { rows: CaseRow
   const router = useRouter();
   const wide = useWide("(min-width: 1180px)");
   const [, start] = useTransition();
+  const { shell } = useShell(), { run, busy } = useWork();
   const only = params.get("show") === "needs";
   const kind = params.get("kind") as RequestKind | null;
   const status = params.get("status") as GroupId | null;
@@ -59,6 +63,7 @@ export function RequestsView({ rows, paid, recent, pane, open }: { rows: CaseRow
     <div className={cn("flex min-h-full flex-col", view === "split" && "h-full")}>
       <PageHead title={only ? "Needs you" : "Dashboard"}>
         <div className="flex items-center gap-2">
+          {shell.mailbox && <Tip text={`Reads new mail sent to ${shell.mailbox}. Start the subject with “Countersign:”.`}><Button busy={busy} onClick={() => run("Checking the inbox", pullInbox)}>{!busy && <Mail size={14} />}Check the inbox</Button></Tip>}
           <Menu>
             <MenuTrigger className={buttonClass(filterName ? "plain" : "quiet", "md")}><Filter size={14} />{filterName || "Filter"}</MenuTrigger>
             <MenuContent align="end">
