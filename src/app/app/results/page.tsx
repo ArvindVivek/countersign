@@ -4,7 +4,7 @@ import { PageHead } from "@/ui/kit/page";
 import { NoResults, ResultsView } from "@/ui/results/results-view";
 import { workspace } from "@/ui/server";
 
-export const metadata: Metadata = { title: "Results" };
+export const metadata: Metadata = { title: "Results", description: "How Countersign did against made-up fraud, next to simpler setups." };
 
 export default async function Page() {
   await workspace();

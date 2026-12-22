@@ -3,7 +3,7 @@ import { CaseDetail } from "@/ui/case/case-detail";
 import { RequestsView } from "@/ui/requests/requests-view";
 import { caseBy, cases } from "@/ui/server";
 
-export const metadata: Metadata = { title: "Requests" };
+export const metadata: Metadata = { title: "Requests", description: "Bills and changes waiting for proof, and what each one needs next." };
 
 export default async function Page({ searchParams }: PageProps<"/app">) {
   const { open, view } = await searchParams;

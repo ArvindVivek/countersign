@@ -8,10 +8,13 @@ import { PageHead, Wrap } from "@/ui/kit/page";
 import { dayYear, dollars, money, plural } from "@/ui/lib/format";
 import { KIND } from "@/ui/lib/meta";
 import { PaymentList } from "@/ui/payments/payments";
-import { workspace } from "@/ui/server";
+import { vendors, workspace } from "@/ui/server";
 import { AccountHistory, BeliefSlider } from "@/ui/vendors/vendors";
 
-export const metadata: Metadata = { title: "Vendor" };
+export async function generateMetadata({ params }: PageProps<"/app/vendors/[id]">): Promise<Metadata> {
+  const id = decodeURIComponent((await params).id);
+  return { title: (await vendors()).find((v) => v.id === id)?.name ?? "Vendor", description: "How we know this vendor, where we pay them, and what we believed on any day." };
+}
 
 export default async function Page({ params }: PageProps<"/app/vendors/[id]">) {
   const v = (await getVendorView(await workspace(), decodeURIComponent((await params).id))) ?? notFound();

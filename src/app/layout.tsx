@@ -5,6 +5,8 @@ import { THEME_SCRIPT } from "@/ui/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Shared links need a full address. Without APP_URL, Next falls back to the one Vercel gives the deployment.
+  ...(process.env.APP_URL && { metadataBase: new URL(process.env.APP_URL) }),
   title: { default: "Countersign", template: "%s · Countersign" },
   description: "Checks who could have faked a payment request before any money moves.",
 };

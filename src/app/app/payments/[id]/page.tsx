@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRecovery, listPayments } from "@/server/queries";
+import { getRecovery } from "@/server/queries";
 import { ReceiptButtons } from "@/ui/case/case-actions";
 import { Mark } from "@/ui/kit/bits";
 import { PageHead, Wrap } from "@/ui/kit/page";
 import { fullTime, money } from "@/ui/lib/format";
 import { PAY } from "@/ui/payments/payments";
 import { Recovery } from "@/ui/payments/recovery";
-import { workspace } from "@/ui/server";
+import { payments, workspace } from "@/ui/server";
 
-export const metadata: Metadata = { title: "Payment" };
+export async function generateMetadata({ params }: PageProps<"/app/payments/[id]">): Promise<Metadata> {
+  const id = decodeURIComponent((await params).id), p = (await payments()).find((r) => r.id === id);
+  return { title: p ? `${money(p.amountCents)} to ${p.vendorName}` : "Payment", description: "Where this payment went, and whether it arrived." };
+}
 
 export default async function Page({ params }: PageProps<"/app/payments/[id]">) {
   const id = decodeURIComponent((await params).id);
   const ws = await workspace();
-  const [rows, recovery] = await Promise.all([listPayments(ws), getRecovery(ws, id)]);
+  const [rows, recovery] = await Promise.all([payments(), getRecovery(ws, id)]);
   const p = rows.find((r) => r.id === id) ?? notFound();
   const s = PAY[p.state];
   const facts: [string, React.ReactNode][] = [
