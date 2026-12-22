@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { modelCalls } from "@/db/schema";
 import { newId } from "@/server/ids";
+import { mayAskModel } from "@/server/limits";
 
 export type AgentName = "reader" | "investigator" | "planner" | "reporter";
 export type CallMode = "live" | "recorded" | "rules";
@@ -53,7 +54,7 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
     const saved = await readFile(file, "utf8").then((t) => JSON.parse(t) as Reply, () => null);
     if (saved && i.schema.safeParse(saved.output).success) { reply = saved; mode = "recorded"; }
   }
-  if (!reply && (setting === "live" || setting === "auto")) {
+  if (!reply && (setting === "live" || setting === "auto") && (await mayAskModel(i.workspaceId))) {
     for (let n = 0; n < ATTEMPTS && !reply && process.env.ADAPTION_API_KEY; n++) {
       try { reply = await callLive(i as CompleteInput<unknown>, model); mode = "live"; }
       catch (e) { console.error(`[${i.agent}] model call ${n + 1} of ${ATTEMPTS} failed:`, e instanceof Error ? e.message.slice(0, 300) : e); }
