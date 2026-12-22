@@ -1,0 +1,92 @@
+# Swytchcode in Countersign
+
+Every payment, approval and email leaves through Swytchcode. There is no fallback: if Swytchcode does not answer, nothing is
+sent. Without an account (`GATEWAY=local`, the default) the same `policies.json` is judged by `src/core/policy.ts`.
+
+## Two projects, one wall
+
+| | `swytchcode/agent` | `swytchcode/vault` |
+| --- | --- | --- |
+| Used by | the AI | our server only |
+| Can do | ask for a ticket, pay with a ticket, read our inbox | record an approval, move Stripe test money, send alerts |
+| Cannot do | reach the bank, send or delete mail, approve | be called by the agent |
+
+One payment is five to seven calls: ticket, approval (large or first payments), pay, Stripe transfer, Stripe payout, and an alert when something is stopped.
+
+```
+agent -> Swytchcode (agent rules) -> /api/vault/execute -> our verifier -> Swytchcode (vault rules) -> Stripe
+```
+
+Swytchcode checks that the call is allowed. Our verifier (`src/server/gateway/verifier.ts`) checks that it is true: it reads
+the evidence from the database again, compares every field with the ticket, and trusts nothing the caller says.
+
+## Agent rules
+
+| Rule | What it stops |
+| --- | --- |
+| `allowed-tools` | any tool that is not on the list |
+| `own-mailbox-only` | reading another mailbox |
+| `amount-above-zero` | negative amounts, which would lower the running totals |
+| `ticket-must-be-ours` | a ticket number our verifier never handed out |
+| `one-run-per-ticket` | using a ticket twice |
+| `approval-required`, `approval-must-be-ours` | paying without a person, or with a made-up approval |
+| `daily-cap`, `vendor-weekly-cap`, `hourly-count` | more than $250,000 a day, $150,000 a week to one vendor, or 20 payments an hour, per company |
+
+The vault has its own limits: dollars only, $150,000 for one bank movement, $250,000 of transfers a day across all companies,
+30 emails an hour. Every rule carries its own tests, run by `swytchcode policy validate` and again by our test suite.
+
+Swytchcode does not count blocked calls, so our own code does: ten blocks in ten minutes stop all payments. Swytchcode counts one
+call at a time, so two calls at the same instant cannot both slip under a limit. The local stand-in does not lock between calls.
+
+## Commands
+
+```bash
+npx tsx scripts/swytchcode/setup.ts                                             # build both projects, check the rules
+npx tsx scripts/swytchcode/setup.ts --refresh                                   # download Stripe and Gmail again (needs swy login)
+node --env-file=.env.local --import tsx scripts/swytchcode/setup.ts --connect   # store VAULT_KEY and the Stripe test key
+node --env-file=.env.local --import tsx scripts/swytchcode/provision-stripe.ts  # Stripe test vendors and test money
+ALERT_TO=<own address> node --env-file=.env.local --import tsx scripts/swytchcode/live-check.ts           # 8 real calls
+ALERT_TO=<own address> node --env-file=.env.local --import tsx scripts/swytchcode/live-check.ts --inbox   # 5 real calls
+```
+
+To run the app on Swytchcode set `GATEWAY=swytchcode`, `VAULT_KEY`, `APP_URL` (where Swytchcode can reach our `/api/vault` routes),
+`ALERT_TO` and `STRIPE_SECRET_KEY` (used only if it starts with `sk_test_`).
+
+`ALERT_TO` is also the only mailbox the app may touch. Before the first mail call of each process we ask Gmail whose mailbox is
+connected, and make no mail call if it is a different one.
+
+## What goes in git
+
+Everything under `swytchcode/` except `workspace.json` and `*.lock`, which each project's `.gitignore` covers. The downloaded Stripe
+bundle is 144,000 lines; `setup.ts` keeps only the methods we call, so both projects together are under 200 KB and the
+hosted app can carry them. `stripe-accounts.json` holds test account ids, not keys.
+
+## Things we learned by testing (CLI 2.28.5, runtime 1.2.1, December 2026)
+
+- **The runtime loses its arguments with this CLI.** `exec()` pipes them in but does not pass `--stdin`, so every call fails with
+  "missing required field". `swy.ts` points `SWYTCHCODE_BIN` at a two-line wrapper that adds the flag.
+- **The runtime blocks Node.** It uses `spawnSync`. Our own server has to answer the CLI during the call, so it would wait for itself
+  until the timeout. `swy.ts` runs it in a worker thread. Checked inside a running Next.js 16.5 dev server.
+- **An approval made in one project counts in the other only if both files hold the same rule.** With the rule in the agent file alone,
+  a real approval was refused. With an identical `approval-must-be-ours` in both files, in one workspace, it was accepted. A test keeps the two equal.
+- **A header key needs `"auth": { "type": "api_key_header", "header_name": "x-vault-key" }`.** The public guide shows `api_key` with
+  `header`, which sends `Authorization` instead.
+- **`--dry-run` prints that custom header in clear text** once the key is connected. Do not dry-run the `countersign` tools where output is kept.
+- An unlisted tool fails with exit code 2 before any policy runs. We record it as stopped by `allowed-tools`.
+- `Stripe-Account` and `Idempotency-Key` pass through as normal headers. Gmail needs `Content-Type: application/json` set by hand.
+- `one-run-per-ticket` counts every send, even one our verifier refuses. The next request for a ticket then gives a new number, and a
+  person's approval of the same card carries over.
+
+## Hosting on Vercel: what is ready and what is not tested
+
+Ready: with `VERCEL` set, the projects are copied to the temp folder, `HOME` points there too, and `VAULT_KEY` and the Stripe test key are
+stored through stdin on the first call. Storing a key into an empty home folder and calling with it was tested on a Mac.
+
+Not tested, and needed before the hosted app can use `GATEWAY=swytchcode`:
+
+1. **`SWYTCHCODE_TOKEN`**, an API key from the Swytchcode dashboard. Without it a hosted run stops with "not signed in", which we saw.
+2. **Gmail.** It was connected in a browser on this Mac. Whether a token alone gives a server that connection is unknown. If it does
+   not, alerts fail and, by design, no new payment can start. Leave `ALERT_TO` unset there to keep alerts in the app's outbox instead.
+3. **The Linux program and these folders in the deployment.** `next.config.ts` needs `outputFileTracingIncludes` for
+   `swytchcode/**`, `node_modules/swytchcode-cli-linux-x64/**` and `node_modules/@swytchcode/runtime/**`.
+4. A payment is a call inside a call, and one call may take up to 45 seconds before we give up. Give the function at least 60 seconds.
