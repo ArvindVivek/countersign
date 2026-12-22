@@ -1,0 +1,31 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "explanations": [
+      {
+        "explanation": "honest_change",
+        "weight": "likely"
+      },
+      {
+        "explanation": "hijacked_mailbox",
+        "weight": "possible"
+      },
+      {
+        "explanation": "insider",
+        "weight": "unlikely"
+      },
+      {
+        "explanation": "outside_impostor",
+        "weight": "unlikely"
+      },
+      {
+        "explanation": "typing_mistake",
+        "weight": "unlikely"
+      }
+    ],
+    "suggestedCheck": "payment_history",
+    "reason": "Check if this amount and sender match previous bills."
+  },
+  "inputTokens": 330,
+  "outputTokens": 120
+}

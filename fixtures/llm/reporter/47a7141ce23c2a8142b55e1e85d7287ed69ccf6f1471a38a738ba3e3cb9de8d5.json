@@ -1,0 +1,24 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "A bill for $6,840.00 from Northside Electric was requested via email.",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "text": "The request included an attachment, and it was found that the work was confirmed by Sam Whitlock and covered by PO-2296 from Rosa Delgado. The account on file ending in 2218 has been used for four previous payments.",
+        "evidence": [
+          "E1",
+          "E3",
+          "E4",
+          "E5"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 322,
+  "outputTokens": 119
+}

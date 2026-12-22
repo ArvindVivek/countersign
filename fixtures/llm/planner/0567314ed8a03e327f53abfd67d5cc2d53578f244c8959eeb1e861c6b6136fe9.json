@@ -1,0 +1,9 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "action": "check_more",
+    "reason": "contact_never_confirmed"
+  },
+  "inputTokens": 337,
+  "outputTokens": 16
+}

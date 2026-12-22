@@ -1,0 +1,31 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "explanations": [
+      {
+        "explanation": "honest_change",
+        "weight": "likely"
+      },
+      {
+        "explanation": "typing_mistake",
+        "weight": "possible"
+      },
+      {
+        "explanation": "hijacked_mailbox",
+        "weight": "possible"
+      },
+      {
+        "explanation": "insider",
+        "weight": "unlikely"
+      },
+      {
+        "explanation": "outside_impostor",
+        "weight": "unlikely"
+      }
+    ],
+    "suggestedCheck": "match_order",
+    "reason": "Verify if the bill matches a known purchase order."
+  },
+  "inputTokens": 331,
+  "outputTokens": 119
+}

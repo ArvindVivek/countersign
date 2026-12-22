@@ -1,0 +1,27 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Harbor Paving requested a bank account change via email (E2).",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "text": "The request included an attached file (E1).",
+        "evidence": [
+          "E1"
+        ]
+      },
+      {
+        "text": "It was found that the account ending in 7731 has never been paid before (E3).",
+        "evidence": [
+          "E3"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 277,
+  "outputTokens": 90
+}

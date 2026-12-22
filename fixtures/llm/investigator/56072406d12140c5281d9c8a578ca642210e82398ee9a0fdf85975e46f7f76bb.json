@@ -1,0 +1,31 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "explanations": [
+      {
+        "explanation": "outside_impostor",
+        "weight": "likely"
+      },
+      {
+        "explanation": "hijacked_mailbox",
+        "weight": "possible"
+      },
+      {
+        "explanation": "insider",
+        "weight": "possible"
+      },
+      {
+        "explanation": "honest_change",
+        "weight": "unlikely"
+      },
+      {
+        "explanation": "typing_mistake",
+        "weight": "unlikely"
+      }
+    ],
+    "suggestedCheck": "call_trusted_contact",
+    "reason": "A phone call to a known number confirms if the bank change is real."
+  },
+  "inputTokens": 330,
+  "outputTokens": 126
+}

@@ -1,0 +1,9 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "action": "reject",
+    "reason": "trusted_source_said_no"
+  },
+  "inputTokens": 390,
+  "outputTokens": 16
+}

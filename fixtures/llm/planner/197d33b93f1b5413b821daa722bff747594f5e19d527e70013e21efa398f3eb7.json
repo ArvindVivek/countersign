@@ -1,0 +1,9 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "action": "escalate",
+    "reason": "pattern_needs_person"
+  },
+  "inputTokens": 376,
+  "outputTokens": 15
+}

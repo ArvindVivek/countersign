@@ -1,0 +1,9 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "action": "pay",
+    "reason": "bill_matches"
+  },
+  "inputTokens": 381,
+  "outputTokens": 12
+}

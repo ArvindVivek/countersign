@@ -1,0 +1,31 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "explanations": [
+      {
+        "explanation": "outside_impostor",
+        "weight": "likely"
+      },
+      {
+        "explanation": "honest_change",
+        "weight": "possible"
+      },
+      {
+        "explanation": "hijacked_mailbox",
+        "weight": "possible"
+      },
+      {
+        "explanation": "typing_mistake",
+        "weight": "unlikely"
+      },
+      {
+        "explanation": "insider",
+        "weight": "unlikely"
+      }
+    ],
+    "suggestedCheck": "payment_history",
+    "reason": "Check if we have paid this sender this amount before."
+  },
+  "inputTokens": 336,
+  "outputTokens": 116
+}
