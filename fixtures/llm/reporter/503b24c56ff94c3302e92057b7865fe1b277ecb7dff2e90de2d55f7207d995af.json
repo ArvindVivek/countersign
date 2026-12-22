@@ -1,0 +1,24 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Someone writing as Northside Electric asked for a bill payment of $6,840.00 (E1, E2).",
+        "evidence": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "text": "Records show PO-2296 covers the bill and the account on file has been used four times (E3, E4). Sam Whitlock confirmed the work was completed on site (E5).",
+        "evidence": [
+          "E3",
+          "E4",
+          "E5"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 419,
+  "outputTokens": 158
+}

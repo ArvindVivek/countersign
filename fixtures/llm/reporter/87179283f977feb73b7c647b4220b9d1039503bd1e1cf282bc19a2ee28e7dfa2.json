@@ -1,0 +1,28 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Someone writing as Tri-County Rebar asked for a bill payment of $4,125.00.",
+        "evidence": [
+          "E1"
+        ]
+      },
+      {
+        "text": "Records show PO-2297 covers this bill and the account on file has been used for three previous payments.",
+        "evidence": [
+          "E3",
+          "E4"
+        ]
+      },
+      {
+        "text": "Sam Whitlock confirmed the work was completed on site.",
+        "evidence": [
+          "E5"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 421,
+  "outputTokens": 102
+}

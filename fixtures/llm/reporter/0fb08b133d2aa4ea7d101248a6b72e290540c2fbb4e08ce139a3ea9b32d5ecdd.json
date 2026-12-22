@@ -1,0 +1,22 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Someone writing as Harbor Paving asked to change the bank account to one ending in 7731.",
+        "evidence": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "text": "Our records show we have never paid the account ending in 7731 before.",
+        "evidence": [
+          "E3"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 377,
+  "outputTokens": 114
+}

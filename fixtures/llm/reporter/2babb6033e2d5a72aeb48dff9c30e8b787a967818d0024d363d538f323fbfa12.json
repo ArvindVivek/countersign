@@ -1,0 +1,27 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Someone writing as Harbor Paving asked to change the bank account to one ending in 7731.",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "text": "Our records show we have never paid that account before.",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "text": "Luis Ferreira called Dana Whitfield using a phone number from a signed contract, and Dana Whitfield denied the request.",
+        "evidence": [
+          "E5"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 467,
+  "outputTokens": 95
+}

@@ -10,6 +10,9 @@ export interface ReportInput {
 export const reporterSchema = z.object({ sentences: z.array(z.object({ text: z.string(), evidence: z.array(z.string()) })) });
 export const REPORTER_SYSTEM = `You explain one accounts payable case to a bookkeeper, from the case data given.
 Write one to three short sentences in plain US English: what was asked, then what was checked and found.
+We do not know that the sender is who they say. When the request changes a bank account, a contact, a vendor or pay, write "Someone writing as <about> asked", never "<about> asked".
+In "A called B", A is our own employee and B is the person who answered. Keep that direction, and say what B answered.
+Skip that the request came by email or had an attachment. Say what our own records and calls showed.
 Do not say what happens next or whether money will move. That sentence is added for you.
 Every sentence lists in "evidence" the ids it rests on. Only ids from the evidence list, such as E1, never field names. Use only facts in the data. Do not guess at motives, give percentages, or put ids in the text.`;
 
@@ -36,9 +39,11 @@ export function reportByRules(i: ReportInput): string {
 }
 
 /** Null when a sentence rests on nothing or on evidence that is not in the case. */
-export function checkReport(out: z.infer<typeof reporterSchema>, ids: string[]): string | null {
+export function checkReport(out: z.infer<typeof reporterSchema>, ids: string[], notTheirWord?: string): string | null {
   const ok = out.sentences.length >= 1 && out.sentences.length <= 3 && out.sentences.every((s) =>
     s.text.trim() && s.text.length <= 300 && !/%|percent/i.test(s.text) && s.evidence.length > 0 && s.evidence.every((id) => ids.includes(id)));
+  // A change is never reported as the vendor's own act: whether it was theirs is the very thing in question.
+  if (notTheirWord && out.sentences.some((s) => s.text.startsWith(`${notTheirWord} `))) return null;
   return ok ? out.sentences.map((s) => s.text.replace(/\s*[[(]?\bE\d+\b(?:,\s*E\d+)*[\])]?/g, "").trim()).join(" ") : null;
 }
 
@@ -52,6 +57,6 @@ export async function report(workspaceId: string, caseId: string, i: ReportInput
   const { output, mode } = await complete({
     workspaceId, caseId, agent: "reporter", system: REPORTER_SYSTEM, user, schema: reporterSchema, maxTokens: 500, rules: () => ({ sentences: [] }),
   });
-  const text = mode === "rules" ? null : checkReport(output, ids);
+  const text = mode === "rules" ? null : checkReport(output, ids, i.kind === "bill" ? undefined : i.who);
   return text ? { text: `${text} ${standing(i) ?? i.why}`.trim(), mode } : { text: reportByRules(i), mode: "rules" };
 }

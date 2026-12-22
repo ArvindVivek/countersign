@@ -1,0 +1,28 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "sentences": [
+      {
+        "text": "Someone writing as Pioneer Crane asked for a bill payment of $18,750.00.",
+        "evidence": [
+          "E1"
+        ]
+      },
+      {
+        "text": "Records show PO-2298 covers this bill and the account on file has been used four times before.",
+        "evidence": [
+          "E3",
+          "E4"
+        ]
+      },
+      {
+        "text": "Sam Whitlock confirmed the work was completed on site.",
+        "evidence": [
+          "E5"
+        ]
+      }
+    ]
+  },
+  "inputTokens": 420,
+  "outputTokens": 99
+}
