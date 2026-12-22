@@ -32,7 +32,7 @@ export function MapView({ map }: { map: MapData }) {
     <div className="grid min-[1440px]:grid-cols-[minmax(0,1fr)_264px]">
       <div className="@container min-w-0">
         <div className="@min-[928px]:hidden"><MapStack map={map} owners={[...spots.values()].filter((n) => n.kind === "vendor" || n.kind === "employee").sort((a, b) => a.y - b.y)} /></div>
-        <div className="hidden p-6 @min-[928px]:block">
+        <div className="dots hidden min-h-full p-6 @min-[928px]:block">
         <div className="mb-2 grid text-xs text-ink-3" style={{ width: WIDTH, gridTemplateColumns: "192px 274px 232px 182px" }}><span>Web address</span><span>How we reach them</span><span>Vendor or employee</span><span>Where the money goes</span></div>
         <div className="relative" style={{ width: WIDTH, height }} onMouseLeave={() => setFocus(null)}>
           <svg width={WIDTH} height={height} className="absolute inset-0" aria-hidden>
@@ -40,7 +40,7 @@ export function MapView({ map }: { map: MapData }) {
           </svg>
           {[...spots.values()].map((n) => { const Icon = ICON[n.kind]; const body = (
             <><Icon size={14} className={cn("text-ink-3", HUE[n.kind])} /><span className="min-w-0 text-left leading-[15px]"><span className={cn("block truncate", n.kind === "vendor" && "font-medium")}>{n.label}</span><span className="block truncate text-xs leading-[14px] text-ink-3">{n.sub}</span></span></>);
-            const cls = cn("absolute flex items-center gap-2 rounded-md border bg-surface px-2 transition-opacity duration-100 before:absolute before:inset-x-0 before:-inset-y-[3px]", BORDER[n.tone], lit && !lit.has(n.id) && "opacity-25", n.kind === "vendor" && "hover:bg-hover");
+            const cls = cn("absolute flex items-center gap-2 rounded-lg border bg-raised px-2.5 shadow-[inset_0_1px_0_var(--c-sheen)] transition-opacity duration-100 before:absolute before:inset-x-0 before:-inset-y-[3px]", BORDER[n.tone], lit && !lit.has(n.id) && "opacity-25", n.kind === "vendor" && "hover:bg-hover");
             const on = { onMouseEnter: () => setFocus([n.id]), onFocus: () => setFocus([n.id]), onBlur: () => setFocus(null), style: { left: n.x, top: n.y, width: n.w, height: NODE_H }, title: `${n.label}, ${n.sub}` };
             return n.kind === "vendor" ? <button key={n.id} {...on} onClick={() => router.push(`/app/vendors/${n.id}`)} className={cls}>{body}</button> : <div key={n.id} {...on} tabIndex={0} className={cls}>{body}</div>;
           })}
@@ -50,18 +50,18 @@ export function MapView({ map }: { map: MapData }) {
       {/* Below 1160px the map is a long list, so what stands out comes before it. */}
       <aside className="border-line px-4 py-5 max-[1439px]:border-t max-[1159px]:order-first max-[1159px]:border-t-0 max-[1159px]:border-b md:px-6 min-[1440px]:border-l min-[1440px]:px-4">
         <div className="min-[1440px]:sticky min-[1440px]:top-5">
-          <h2 className="font-semibold">Patterns worth a second look</h2>
-          <p className="text-ink-2">A pattern never blocks a payment. It raises how much proof we ask for.</p>
+          <h2 className="text-base font-semibold">Worth a second look</h2>
+          <p className="text-ink-3">These raise how much proof we ask for.</p>
           <ul className="mt-3 grid gap-3">
             {map.signals.map((s, i) => (
-              <li key={i}><button onMouseEnter={() => setFocus(s.entityIds)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(s.entityIds)} onBlur={() => setFocus(null)} className="flex w-full gap-2 rounded-md text-left hover:bg-hover">
+              <li key={i}><button onMouseEnter={() => setFocus(s.entityIds)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(s.entityIds)} onBlur={() => setFocus(null)} className="card card-press flex w-full gap-2.5 p-3.5 text-left">
                 <TriangleAlert size={14} className="mt-[3px] text-warn" /><span className="min-w-0"><span className="block font-medium">{s.label}</span><span className="block break-words text-ink-2">{s.detail}</span></span>
               </button></li>
             ))}
             {!map.signals.length && <li className="text-ink-2">Nothing stands out today.</li>}
           </ul>
           <div className="mt-5 min-h-28 border-t border-line pt-3 max-[1439px]:hidden" aria-live="polite">
-            {!said.length && <p className="mb-2 text-ink-2">Point at anything on the map to see its links.</p>}
+            {!said.length && <p className="mb-2 text-ink-2">Point at the map to see links.</p>}
             {said.length ? <ul className="grid grid-cols-1 gap-1">{said.slice(0, 7).map((l) => <li key={l.i} className="text-ink-2"><span className="text-ink">{l.a.label}</span> {l.label} <span className="text-ink">{l.b.label}</span> since {dayYear(l.since)}</li>)}</ul>
               : <ul className="grid grid-cols-1 gap-1 text-ink-2">{([["ok", "Confirmed"], ["watch", "Never confirmed"], ["bad", "Refused or no longer trusted"]] as const).map(([t, text]) => <li key={t} className="flex items-center gap-2"><svg width="24" height="6"><path d="M0 3h24" strokeWidth="1.75" strokeDasharray={t === "watch" ? "5 4" : undefined} className={STROKE[t]} /></svg>{text}</li>)}</ul>}
           </div>

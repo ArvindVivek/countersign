@@ -17,14 +17,14 @@ const SAYS: Record<string, string> = {
 export function MapStack({ map, owners }: { map: MapView; owners: Node[] }) {
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
   return (
-    <ul>
+    <ul className="grid gap-3 p-4 md:p-6">
       {owners.map((o) => {
         const mine = map.edges.filter((e) => e.from === o.id && byId.has(e.to));
         const accounts = mine.filter((e) => byId.get(e.to)!.kind === "account"), contacts = mine.filter((e) => !accounts.includes(e));
         const Icon = ICON[o.kind];
         const head = <><Icon size={16} className={o.kind === "employee" ? "text-employee" : "text-ink-3"} /><span className="min-w-0 flex-1 truncate"><span className="font-medium">{o.label}</span> <span className="text-ink-2">{o.sub}</span></span></>;
         return (
-          <li key={o.id} className="border-b border-line">
+          <li key={o.id} className="card overflow-hidden">
             {o.kind === "vendor"
               ? <Link href={`/app/vendors/${o.id}`} data-row="" className="flex min-h-10 items-center gap-2 bg-raised px-4 outline-offset-[-2px] hover:bg-hover md:px-6">{head}<ChevronRight size={14} className="text-ink-3" /></Link>
               : <div className="flex min-h-10 items-center gap-2 bg-raised px-4 md:px-6">{head}</div>}

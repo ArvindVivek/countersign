@@ -7,5 +7,5 @@ import { workspace } from "@/ui/server";
 export const metadata: Metadata = { title: "Connections", description: "How every vendor, phone, mailbox and bank account ties together." };
 
 export default async function Page() {
-  return <><PageHead title="Connections" note="How every vendor, phone, mailbox and bank account ties together." /><MapView map={await getMap(await workspace())} /></>;
+  return <><PageHead title="Connections" /><MapView map={await getMap(await workspace())} /></>;
 }
