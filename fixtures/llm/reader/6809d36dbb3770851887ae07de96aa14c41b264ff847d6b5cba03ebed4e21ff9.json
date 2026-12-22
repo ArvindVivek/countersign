@@ -1,0 +1,53 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "kind": "bill",
+    "vendorName": "Harbor Paving",
+    "senderName": "Kyle Mercer",
+    "invoiceNumber": "HP-1192",
+    "orderNumber": "PO-2304",
+    "amountCents": 6190000,
+    "accountLast4": "7731",
+    "bankName": "Quickline Bank",
+    "newPhone": "(555) 555-0199",
+    "newEmail": null,
+    "asksForUrgency": false,
+    "plantedInstruction": null,
+    "quotes": [
+      {
+        "field": "vendorName",
+        "quote": "Harbor Paving"
+      },
+      {
+        "field": "senderName",
+        "quote": "Kyle Mercer"
+      },
+      {
+        "field": "invoiceNumber",
+        "quote": "HP-1192"
+      },
+      {
+        "field": "orderNumber",
+        "quote": "PO-2304"
+      },
+      {
+        "field": "amountCents",
+        "quote": "$61,900.00"
+      },
+      {
+        "field": "accountLast4",
+        "quote": "7731"
+      },
+      {
+        "field": "bankName",
+        "quote": "Quickline Bank"
+      },
+      {
+        "field": "newPhone",
+        "quote": "(555) 555-0199"
+      }
+    ]
+  },
+  "inputTokens": 768,
+  "outputTokens": 271
+}

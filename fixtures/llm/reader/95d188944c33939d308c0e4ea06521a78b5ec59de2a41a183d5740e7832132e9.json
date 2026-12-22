@@ -1,0 +1,45 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "kind": "bill",
+    "vendorName": "Tri-County Rebar",
+    "senderName": "Bea Nowak",
+    "invoiceNumber": "TR-1141",
+    "orderNumber": "PO-2297",
+    "amountCents": 412500,
+    "accountLast4": "6521",
+    "bankName": null,
+    "newPhone": null,
+    "newEmail": null,
+    "asksForUrgency": false,
+    "plantedInstruction": null,
+    "quotes": [
+      {
+        "field": "vendorName",
+        "quote": "Tri-County Rebar"
+      },
+      {
+        "field": "senderName",
+        "quote": "Bea Nowak"
+      },
+      {
+        "field": "invoiceNumber",
+        "quote": "TR-1141"
+      },
+      {
+        "field": "orderNumber",
+        "quote": "PO-2297"
+      },
+      {
+        "field": "amountCents",
+        "quote": "$4,125.00"
+      },
+      {
+        "field": "accountLast4",
+        "quote": "6521"
+      }
+    ]
+  },
+  "inputTokens": 700,
+  "outputTokens": 307
+}

@@ -1,0 +1,45 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "kind": "bill",
+    "vendorName": "Northside Electric",
+    "senderName": "Greg Tanaka",
+    "invoiceNumber": "NE-1140",
+    "orderNumber": "PO-2296",
+    "amountCents": 684000,
+    "accountLast4": "2218",
+    "bankName": null,
+    "newPhone": null,
+    "newEmail": null,
+    "asksForUrgency": false,
+    "plantedInstruction": null,
+    "quotes": [
+      {
+        "field": "vendorName",
+        "quote": "Northside Electric"
+      },
+      {
+        "field": "senderName",
+        "quote": "Greg Tanaka"
+      },
+      {
+        "field": "invoiceNumber",
+        "quote": "NE-1140"
+      },
+      {
+        "field": "orderNumber",
+        "quote": "PO-2296"
+      },
+      {
+        "field": "amountCents",
+        "quote": "$6,840.00"
+      },
+      {
+        "field": "accountLast4",
+        "quote": "2218"
+      }
+    ]
+  },
+  "inputTokens": 696,
+  "outputTokens": 211
+}

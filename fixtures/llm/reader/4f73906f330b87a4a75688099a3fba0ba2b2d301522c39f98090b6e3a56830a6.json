@@ -1,0 +1,45 @@
+{
+  "model": "gemma-4-31b-it",
+  "output": {
+    "kind": "bill",
+    "vendorName": "Pioneer Crane",
+    "senderName": "Hank Osei",
+    "invoiceNumber": "PC-1142",
+    "orderNumber": "PO-2298",
+    "amountCents": 1875000,
+    "accountLast4": "9365",
+    "bankName": null,
+    "newPhone": null,
+    "newEmail": null,
+    "asksForUrgency": false,
+    "plantedInstruction": null,
+    "quotes": [
+      {
+        "field": "vendorName",
+        "quote": "Pioneer Crane"
+      },
+      {
+        "field": "senderName",
+        "quote": "Hank Osei"
+      },
+      {
+        "field": "invoiceNumber",
+        "quote": "PC-1142"
+      },
+      {
+        "field": "orderNumber",
+        "quote": "PO-2298"
+      },
+      {
+        "field": "amountCents",
+        "quote": "$18,750.00"
+      },
+      {
+        "field": "accountLast4",
+        "quote": "9365"
+      }
+    ]
+  },
+  "inputTokens": 704,
+  "outputTokens": 177
+}
