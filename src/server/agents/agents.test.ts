@@ -75,13 +75,18 @@ describe("the investigator", () => {
 });
 
 describe("the reporter", () => {
+  const s = (text: string, evidence: string[]) => ({ text, evidence });
   const data: ReportInput = { kind: "bill", status: "needs_approval", who: "Harbor Paving", amountCents: 4_820_000, accountOnFile: "0142", accountProposed: null, evidence: [ev(1, { id: "a", kind: "purchase_order", label: "Order PO-2291 covers this bill" })], ruling: null, why: "It matches.", signals: [] };
   it("refuses sentences that rest on nothing or on evidence that is not there", () => {
-    const s = (text: string, evidence: string[]) => ({ text, evidence });
     expect(checkReport({ sentences: [s("One.", ["E1"]), s("Two [E1].", ["E1"])] }, ["E1"])).toBe("One. Two.");
     expect(checkReport({ sentences: [s("One.", ["E1"]), s("Two.", ["E9"])] }, ["E1"])).toBeNull();
     expect(checkReport({ sentences: [s("One.", ["E1"]), s("Two.", [])] }, ["E1"])).toBeNull();
     expect(checkReport({ sentences: [s("One.", ["E1"]), s("90% sure.", ["E1"])] }, ["E1"])).toBeNull();
+  });
+  it("refuses a summary that reports a change as the vendor's own act", () => {
+    expect(checkReport({ sentences: [s("Harbor Paving asked for a new account.", ["E1"])] }, ["E1"], "Harbor Paving")).toBeNull();
+    const said = "Someone writing as Harbor Paving asked for a new account.";
+    expect(checkReport({ sentences: [s(said, ["E1"])] }, ["E1"], "Harbor Paving")).toBe(said);
   });
   it("adds where the case stands in code's own words, after the model's sentences", async () => {
     vi.stubEnv("LLM_MODE", "live"); vi.stubEnv("ADAPTION_API_KEY", "test");
