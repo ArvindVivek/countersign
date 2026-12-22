@@ -1,4 +1,4 @@
-import { Paperclip, ShieldAlert } from "lucide-react";
+import { Paperclip, ScanText, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReaderOutput } from "@/core/types";
 import type { CaseView } from "@/server/contracts";
@@ -48,20 +48,20 @@ export function MessageView({ message: m }: { message: NonNullable<CaseView["mes
   ] : [];
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-x-8 gap-y-4 @min-[640px]:grid-cols-[minmax(0,1fr)_200px]">
-        <div className="min-w-0">
-          <p className="font-medium break-words">{m.subject}</p>
+      <div className="grid grid-cols-1 items-start gap-4 @min-[640px]:grid-cols-[minmax(0,1fr)_248px]">
+        <div className="card min-w-0 p-5">
+          <p className="text-lg font-semibold break-words">{m.subject}</p>
           <p className="break-words text-ink-2">{m.fromName} <span className="text-ink-3">{m.channel === "portal" ? "through the vendor portal" : m.fromAddr}, {fullTime(m.receivedAt)}</span></p>
           {r?.plantedInstruction && <p className="mt-2 flex items-start gap-1.5 text-bad"><ShieldAlert size={14} className="mt-[3px]" />This email tries to give orders to our software. It was shown to you and ignored.</p>}
-          <div className="mt-2 max-w-[68ch] border-l-2 border-line-strong pl-4 leading-[21px] break-words whitespace-pre-wrap"><Marked body={m.body} read={r} /></div>
+          <div className="mt-4 max-w-[68ch] border-t border-line pt-4 text-base leading-6 break-words whitespace-pre-wrap"><Marked body={m.body} read={r} /></div>
           {m.attachments.map((a) => (
             <details key={a.name} className="mt-2 max-w-[68ch]"><summary className="flex w-fit items-center gap-1.5 text-ink-2 hover:text-ink max-md:min-h-10"><Paperclip size={14} />{a.name}</summary><pre className="mt-1 rounded-md bg-raised p-3 font-sans break-words whitespace-pre-wrap text-ink-2">{a.text}</pre></details>
           ))}
         </div>
         {r && (
-          <div className="min-w-0">
-            <h3 className="mb-1 text-ink-3">What the Reader took from it</h3>
-            <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-0.5">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-ink-2">{k}</dt><dd className={cn("break-words", k === "New phone" && "whitespace-nowrap")}>{v}</dd></div>)}</dl>
+          <div className="card min-w-0 p-4">
+            <h3 className="mb-2 flex items-center gap-1.5 text-ink-3"><ScanText size={14} />What the Reader took from it</h3>
+            <dl className="grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-1.5">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-ink-2">{k}</dt><dd className={cn("break-words", k === "New phone" && "whitespace-nowrap")}>{v}</dd></div>)}</dl>
           </div>
         )}
       </div>

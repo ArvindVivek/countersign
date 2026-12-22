@@ -3,68 +3,88 @@ import { Check, CircleDashed, HatGlasses, PhoneCall, PhoneOff, Undo2, X } from "
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Switch } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
-import { partyKey } from "@/core/party";
 import { needsTrustedCall } from "@/core/settle";
 import { IMAGINED_CALL_ID, simulateThief } from "@/core/thief";
-import type { Party, ThiefResult } from "@/core/types";
+import type { ThiefResult } from "@/core/types";
 import { Unbroken } from "@/ui/kit/bits";
 import { Button } from "@/ui/kit/button";
+import { Seal } from "@/ui/kit/seal";
 import { cn, dayYear, phone } from "@/ui/lib/format";
-import { EVIDENCE_ICON, PARTY, TONE_SOFT, TONE_TEXT, partyKind, rulingLook, type Tone } from "@/ui/lib/meta";
+import { EVIDENCE_ICON, PARTY, TONE_TEXT, partyKind, rulingLook, type Tone } from "@/ui/lib/meta";
 import { buildBench, headline, inLine, type Bench, type BenchCase, type Lane, type Placed } from "./lanes";
 
 const spring = { type: "spring", stiffness: 560, damping: 34, mass: 0.7 } as const;
 
-export function ProofBench({ data, onLogCall }: { data: BenchCase; onLogCall?: () => void }) {
+/** Which parties the thief holds, shared by the ruling at the top of the page and the lanes below it. */
+export function useWhatIf(data: BenchCase) {
   const bench = useMemo(() => buildBench(data), [data]);
   const [held, setHeld] = useState<string[]>([]);
-  const controlled = bench.lanes.filter((l) => held.includes(l.key));
   const sim = useMemo(() => {
     const parties = bench.lanes.filter((l) => held.includes(l.key)).map((l) => l.party);
     return parties.length ? simulateThief({ claim: data.claim, evidence: data.evidence, contacts: data.contacts, controlled: parties }) : null;
   }, [bench, held, data]);
-  const toggle = (k: string) => setHeld((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]));
-  const head = headline(data, bench.lanes);
-  const props = { bench, sim, held, toggle, onLogCall, data };
+  return { bench, held, sim, toggle: (k: string) => setHeld((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k])), clear: () => setHeld([]) };
+}
+type WhatIf = ReturnType<typeof useWhatIf>;
 
+export function ProofBench({ data, what, onLogCall }: { data: BenchCase; what: WhatIf; onLogCall?: () => void }) {
+  const head = headline(data, what.bench.lanes);
+  const props = { bench: what.bench, sim: what.sim, held: what.held, toggle: what.toggle, onLogCall, data };
   return (
     <MotionConfig reducedMotion="user">
-      <Banner data={data} sim={sim} controlled={controlled} callTo={bench.slotContact && phone(bench.slotContact.value)} onClear={() => setHeld([])} />
-      <section aria-labelledby="bench" className="@container mt-5">
-        <h2 id="bench" className="text-lg leading-6 font-semibold text-pretty">{head.lead}{head.rest && <span className="font-normal text-ink-2"> {head.rest}</span>}</h2>
-        <p className="mt-0.5 mb-3 text-ink-3">Each lane is one party who could have faked what sits in it.</p>
-        <Wide {...props} />
-        <Narrow {...props} />
-        <Threshold data={data} bench={bench} sim={sim} />
+      <section aria-labelledby="bench" className="@container">
+        <h2 id="bench" className="text-lg leading-6 font-semibold text-pretty">{head.lead}</h2>
+        {head.rest && <p className="mt-0.5 text-ink-2">{head.rest}</p>}
+        <div className="mt-4"><Wide {...props} /><Narrow {...props} /></div>
+        <p className="mt-2.5 text-ink-3">Each column is someone who could have faked what is in it. Flip a switch to test it.</p>
       </section>
     </MotionConfig>
   );
 }
 
-function Banner({ data, sim, controlled, callTo, onClear }: { data: BenchCase; callTo: string | null; sim: ThiefResult | null; controlled: Lane[]; onClear: () => void }) {
-  const real = rulingLook(data.ruling);
-  const moves = needsTrustedCall(data.claim.kind);
+/** The ruling as a seal: one half for each separate party that backs the request. */
+export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
+  const { bench, sim, held } = what;
+  const real = rulingLook(data.ruling), moves = needsTrustedCall(data.claim.kind);
+  const controlled = bench.lanes.filter((l) => held.includes(l.key));
   const view: { tone: Tone; icon: typeof Check; title: string; text: string } = !sim
     ? { tone: real.tone, icon: real.icon, title: real.label, text: data.ruling.reason.replace(/^Not checked\. /, "") }
-    : sim.moneyMoves
-      ? moves
-        ? { tone: "risk", icon: HatGlasses, title: "We would lose. The money would move.", text: "" }
-        : { tone: "warn", icon: HatGlasses, title: "The bill would pass, but only to the account on file.", text: "" }
-      : { tone: "ok", icon: Check, title: "The money would not move.", text: "" };
-  const text = sim ? thiefSentence(sim, controlled, moves, callTo) : view.text;
+    : { text: thiefSentence(sim, controlled, moves, bench.slotContact && phone(bench.slotContact.value)), ...(sim.moneyMoves
+      ? moves ? { tone: "risk" as Tone, icon: HatGlasses, title: "The money would move" } : { tone: "warn" as Tone, icon: HatGlasses, title: "Passes, but only to the account on file" }
+      : { tone: "ok" as Tone, icon: Check, title: "The money would not move" }) };
+  const r = sim?.ruling ?? data.ruling, have = Math.min(2, r.fewestForgers);
+  const halves = [0, 1].map((i) => { const p = i < have ? r.forgerGroup[i] : null; return i >= have ? null : sim ? "text-risk" : p ? PARTY[partyKind(p)].text : TONE_TEXT[view.tone]; });
+  const call = data.evidence.find((e) => e.recordedCall && data.ruling.counted.includes(e.id));
+  const callYes = sim ? sim.ruling.code === "proven" : call?.result === "confirmed";
   return (
-    <div role="status" className={cn("flex items-start gap-3 rounded-lg px-4 py-3 transition-colors duration-150", TONE_SOFT[view.tone])}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span key={view.title} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className={cn("mt-0.5", TONE_TEXT[view.tone])}><view.icon size={20} /></motion.span>
-      </AnimatePresence>
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-lg leading-6 font-semibold", TONE_TEXT[view.tone])}>{sim && <span className="font-normal">What if: </span>}{view.title}</p>
-        <p className="text-ink">{text}</p>
+    <MotionConfig reducedMotion="user">
+      <div role="status" className="card relative flex items-center gap-x-6 gap-y-4 overflow-hidden p-5 max-sm:flex-col max-sm:items-start md:px-6">
+        <i aria-hidden className={cn("pointer-events-none absolute -top-24 -left-20 size-72 rounded-full opacity-[0.16] blur-3xl transition-colors duration-500", GLOW[view.tone])} />
+        <Seal halves={halves} tone={view.tone}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={view.title} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="block"><view.icon size={26} /></motion.span>
+          </AnimatePresence>
+        </Seal>
+        <div className="relative min-w-0 flex-1">
+          <p className={cn("text-2xl font-semibold tracking-tight", TONE_TEXT[view.tone])}>{sim && <span className="mr-2 align-middle text-sm font-medium text-ink-3">What if</span>}{view.title}</p>
+          <p className="mt-0.5 max-w-[60ch] text-base text-ink-2">{view.text}</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            <Need done={have >= 2} risk={!!sim}>{have} of 2 separate parties</Need>
+            {bench.slotLane !== null && <Need done={!!callYes} risk={!!sim} no={!sim && call?.result === "denied"}>{sim ? (callYes ? "Trusted call faked" : "Trusted call says no") : !call ? "Trusted call not made" : callYes ? "Trusted call said yes" : "Trusted call said no"}</Need>}
+          </ul>
+        </div>
+        {sim && <Button onClick={what.clear} className="relative"><Undo2 size={14} />Back to the real case</Button>}
       </div>
-      {sim && <Button size="sm" onClick={onClear}><Undo2 size={14} />Back to the real case</Button>}
-    </div>
+    </MotionConfig>
   );
 }
+const GLOW: Record<Tone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", risk: "bg-risk", idle: "bg-ink-3" };
+
+const Need = ({ done, risk, no, children }: { done: boolean; risk: boolean; no?: boolean; children: ReactNode }) => (
+  <li className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium", done ? (risk ? "border-risk/40 text-risk" : "border-ok/40 text-ok") : no ? "border-bad/40 text-bad" : "border-dashed border-line-strong text-ink-2")}>
+    {done ? <Check size={13} /> : no ? <X size={13} /> : <CircleDashed size={13} />}{children}
+  </li>
+);
 
 function thiefSentence(sim: ThiefResult, controlled: Lane[], changes: boolean, callTo: string | null): string {
   const names = controlled.map((l) => inLine(l.name));
@@ -91,17 +111,17 @@ const overlap = (a: Placed, b: Placed) => a.from < b.from + b.span && b.from < a
 function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   const n = bench.lanes.length;
   return (
-    <div className="quiet-scroll hidden overflow-x-auto rounded-lg border border-line @min-[460px]:block">
+    <div className="quiet-scroll card hidden overflow-x-auto @min-[460px]:block">
       <div className="grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(132px, 1fr))`, gridTemplateRows: `auto repeat(${bench.rows}, auto) minmax(8px, 1fr)` }}>
         {bench.lanes.map((l, i) => (
-          <div key={l.key} aria-hidden style={{ gridColumn: i + 1, gridRow: "1 / -1" }} className={cn("transition-colors duration-150", i > 0 && "border-l border-line", held.includes(l.key) ? "bg-risk-soft" : "bg-raised")}><i className={cn("block h-[3px] transition-colors", held.includes(l.key) ? "bg-risk" : PARTY[partyKind(l.party)].bg)} /></div>
+          <div key={l.key} aria-hidden style={{ gridColumn: i + 1, gridRow: "1 / -1" }} className={cn("transition-colors duration-150", i > 0 && "border-l border-line", held.includes(l.key) && "bg-risk-soft")}><i className={cn("block h-24 opacity-[0.14] [mask-image:linear-gradient(#000,transparent)]", held.includes(l.key) ? "bg-risk" : PARTY[partyKind(l.party)].bg)} /></div>
         ))}
-        {bench.lanes.map((l, i) => <div key={l.key} style={{ gridColumn: i + 1, gridRow: 1 }} className="p-2.5 pt-3 pb-1.5"><LaneHead lane={l} on={held.includes(l.key)} onToggle={() => toggle(l.key)} /></div>)}
+        {bench.lanes.map((l, i) => <div key={l.key} style={{ gridColumn: i + 1, gridRow: 1 }} className="relative p-3.5 pb-2"><LaneHead lane={l} on={held.includes(l.key)} onToggle={() => toggle(l.key)} /></div>)}
         {bench.slotLane !== null && !bench.slotFilled && (
-          <div style={{ gridColumn: bench.slotLane + 1, gridRow: bench.placed.some((p) => covers(p, bench.slotLane!)) ? 2 : "2 / -1" }} className="p-1.5 pt-1"><Slot bench={bench} sim={sim} onLogCall={onLogCall} /></div>
+          <div style={{ gridColumn: bench.slotLane + 1, gridRow: bench.placed.some((p) => covers(p, bench.slotLane!)) ? 2 : "2 / -1" }} className="relative p-2 pt-1"><Slot bench={bench} sim={sim} onLogCall={onLogCall} /></div>
         )}
         {bench.placed.map((p) => (
-          <div key={p.item.id} style={{ gridColumn: `${p.from + 1} / span ${p.span}`, gridRow: bench.placed.some((q) => q.row > p.row && overlap(p, q)) ? p.row + 2 : `${p.row + 2} / -1` }} className="min-w-0 p-1.5 pt-1"><Chip placed={p} sim={sim} data={data} /></div>
+          <div key={p.item.id} style={{ gridColumn: `${p.from + 1} / span ${p.span}`, gridRow: bench.placed.some((q) => q.row > p.row && overlap(p, q)) ? p.row + 2 : `${p.row + 2} / -1` }} className="relative min-w-0 p-2 pt-1"><Chip placed={p} sim={sim} data={data} /></div>
         ))}
       </div>
     </div>
@@ -110,12 +130,12 @@ function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
 
 function Narrow({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   return (
-    <div className="divide-y divide-line overflow-hidden rounded-lg border border-line @min-[460px]:hidden">
+    <div className="card divide-y divide-line overflow-hidden @min-[460px]:hidden">
       {bench.lanes.map((l, i) => {
         const mine = bench.placed.filter((p) => p.from === i);
         const linked = bench.placed.filter((p) => p.from < i && i < p.from + p.span);
         return (
-          <div key={l.key} className={cn("relative p-2.5 pl-3.5 transition-colors", held.includes(l.key) ? "bg-risk-soft" : "bg-raised")}>
+          <div key={l.key} className={cn("relative p-3.5 pl-4 transition-colors", held.includes(l.key) && "bg-risk-soft")}>
             <i aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px] transition-colors", held.includes(l.key) ? "bg-risk" : PARTY[partyKind(l.party)].bg)} />
             <LaneHead lane={l} on={held.includes(l.key)} onToggle={() => toggle(l.key)} />
             <div className="mt-2 grid grid-cols-1 gap-2">
@@ -136,7 +156,7 @@ function LaneHead({ lane, on, onToggle }: { lane: Lane; on: boolean; onToggle: (
     <div className="flex h-full flex-col justify-between gap-2">
       {/* In a narrow lane the icon goes on top, so a phone number still fits on one line. */}
       <div className="flex items-start gap-2 @min-[460px]:@max-[640px]:flex-col @min-[460px]:@max-[640px]:gap-1.5">
-        <span className={cn("grid size-6 shrink-0 place-items-center rounded-md", p.soft, p.text)}><p.icon size={14} /></span>
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", p.soft, p.text)}><p.icon size={16} /></span>
         <div className="min-w-0">
           <p className="leading-4 font-medium break-words"><Unbroken>{lane.name}</Unbroken></p>
           <p className="mt-0.5 text-xs text-ink-2">{lane.asking ? "Sent this request" : lane.trusted ? "Number we already trust" : lane.kindLabel}</p>
@@ -147,7 +167,7 @@ function LaneHead({ lane, on, onToggle }: { lane: Lane; on: boolean; onToggle: (
           className="relative h-[18px] w-8 shrink-0 rounded-full border border-line-strong bg-surface transition-colors data-[state=checked]:border-risk data-[state=checked]:bg-risk">
           <motion.span layout transition={spring} className={cn("absolute top-[2px] size-3 rounded-full", on ? "right-[2px] bg-surface" : "left-[2px] bg-ink-3")} />
         </Switch.Root>
-        <span>{on ? "The thief controls this" : "What if the thief controls this?"}</span>
+        <span>{on ? "The thief has this" : "What if a thief had this?"}</span>
       </label>
     </div>
   );
@@ -181,9 +201,9 @@ function Chip({ placed: { item, span, also, slot }, sim, data }: { placed: Place
     counted: "border-line-strong", ignored: "border-dashed border-line-strong",
   }[state];
   return (
-    <Flip id={state} className={cn("rounded-md border bg-surface px-2.5 py-2", box, slot && "border-2")}>
+    <Flip id={state} className={cn("rounded-lg border bg-surface px-3 py-2.5", box, slot && "border-2")}>
       <p className={cn("flex items-start gap-1.5 leading-[18px]", (state === "silent" || state === "nothing") && "text-ink-2")}><Icon size={14} className="mt-0.5 text-ink-3" /><span className="min-w-0 break-words">{item.label}</span></p>
-      {item.detail && <p className="mt-0.5 line-clamp-3 text-xs break-words text-ink-3">{item.detail}</p>}
+      {item.detail && <p className="mt-0.5 line-clamp-2 text-xs break-words text-ink-3">{item.detail}</p>}
       <p className={cn("mt-1 flex items-start gap-1.5 text-xs", tone)}><StateIcon size={14} className="mt-px" /><span className="min-w-0">{line}</span></p>
       {span > 1 && <p className="mt-1 hidden border-t border-line pt-1 text-xs text-ink-3 @min-[460px]:block">{span === 2 ? "Either one" : "Any one"} of these parties could fake this alone</p>}
       {also.length > 0 && <p className={cn("mt-1 border-t border-line pt-1 text-xs text-ink-3")}>Could also be faked by {also.map(inLine).join(", ")}</p>}
@@ -195,48 +215,14 @@ function Chip({ placed: { item, span, also, slot }, sim, data }: { placed: Place
 function Slot({ bench, sim, onLogCall }: { bench: Bench; sim: ThiefResult | null; onLogCall?: () => void }) {
   const c = bench.slotContact!;
   const state = !sim ? "empty" : sim.faked.includes(IMAGINED_CALL_ID) ? "faked" : "no";
-  const text = { empty: "Required: one recorded call to this number", faked: "The thief would answer, and say yes", no: "We would call here, and hear no" }[state];
+  const text = { empty: "Call this number", faked: "The thief answers and says yes", no: "We call, and hear no" }[state];
   const Icon = { empty: PhoneCall, faked: HatGlasses, no: PhoneOff }[state];
   return (
-    <Flip id={state} className={cn("rounded-md border-2 border-dashed px-2.5 py-2", state === "faked" ? "border-risk bg-surface" : state === "no" ? "border-ok bg-surface" : "border-ink-3 bg-surface/60")}>
+    <Flip id={state} className={cn("rounded-lg border-2 border-dashed px-3 py-2.5", state === "faked" ? "border-risk bg-surface" : state === "no" ? "border-ok bg-surface" : "border-ink-3 bg-surface/60")}>
       <p className={cn("flex items-start gap-1.5 leading-[18px]", state === "faked" ? "text-risk" : state === "no" ? "text-ok" : "text-ink")}><Icon size={14} className="mt-0.5" /><span>{text}</span></p>
       <p className="num mt-1">{phone(c.value)}</p>
       <p className="text-xs text-ink-3">On file since {dayYear(c.validFrom)}</p>
       {state === "empty" && onLogCall && <Button size="sm" onClick={onLogCall} className="mt-2 w-full">Log the call</Button>}
     </Flip>
-  );
-}
-
-function Threshold({ data, bench, sim }: { data: BenchCase; bench: Bench; sim: ThiefResult | null }) {
-  const r = sim?.ruling ?? data.ruling;
-  const have = r.fewestForgers;
-  const group: (Party | null)[] = [0, 1].map((i) => (i < have ? r.forgerGroup[i] ?? null : null));
-  const call = data.evidence.find((e) => e.recordedCall && data.ruling.counted.includes(e.id));
-  const callYes = sim ? sim.ruling.code === "proven" : call?.result === "confirmed";
-  const callText = sim ? (callYes ? "faked" : "not a yes") : !call ? "not made yet" : call.result === "confirmed" ? "made, they said yes" : "made, they said no";
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <div className="flex items-center gap-2">
-        <span className="flex gap-1" aria-hidden>
-          {group.map((p, i) => {
-            const kind = p && PARTY[partyKind(p)];
-            return (
-              <span key={i} className={cn("grid h-6 w-9 place-items-center rounded-md border", i < have ? "border-line-strong bg-surface" : "border-dashed border-line-strong bg-raised")}>
-                <AnimatePresence>{i < have && <motion.span key={p ? partyKey(p) : i} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className={kind ? kind.text : "text-ink"}>{kind ? <kind.icon size={14} /> : <Check size={14} />}</motion.span>}</AnimatePresence>
-              </span>
-            );
-          })}
-        </span>
-        <span><span className="font-medium">2 separate parties needed.</span> <span className={sim || have >= 2 ? "text-ink-2" : "text-warn"}>{sim ? `The thief’s version has ${have}.` : `We have ${have}.`}</span></span>
-      </div>
-      {bench.slotLane !== null && (
-        <div className="flex items-center gap-2">
-          <span aria-hidden className={cn("grid h-6 w-9 place-items-center rounded-md border", call && !sim ? "border-line-strong bg-surface" : "border-dashed border-line-strong bg-raised")}>
-            {(call || sim) && (callYes ? <Check size={14} className={sim ? "text-risk" : "text-ok"} /> : <X size={14} className="text-bad" />)}
-          </span>
-          <span><span className="font-medium">1 call to a number we trust.</span> <span className={callYes && !sim ? "text-ink-2" : "text-warn"}>{callText[0].toUpperCase() + callText.slice(1)}.</span></span>
-        </div>
-      )}
-    </div>
   );
 }

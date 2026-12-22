@@ -64,7 +64,7 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
   );
 }
 
-export const field = "w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-ink outline-none placeholder:text-ink-3 focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 max-md:text-[16px]";
+export const field = "w-full rounded-lg border border-line-strong bg-raised px-3 py-2 text-ink outline-none placeholder:text-ink-3 focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 max-md:text-[16px]";
 
 export function ReceiptButtons({ paymentId }: { paymentId: string }) {
   const [act, busy] = useAct();
