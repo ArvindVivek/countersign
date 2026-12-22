@@ -47,7 +47,13 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
   let reply: Reply | null = null;
   let mode: CallMode = "rules";
 
-  if (process.env.LLM_MODE === "live") {
+  // "live" always asks the model. "auto" asks only for text it has no saved answer to, so the guided story costs nothing to replay.
+  const setting = process.env.LLM_MODE;
+  if (setting !== "live") {
+    const saved = await readFile(file, "utf8").then((t) => JSON.parse(t) as Reply, () => null);
+    if (saved && i.schema.safeParse(saved.output).success) { reply = saved; mode = "recorded"; }
+  }
+  if (!reply && (setting === "live" || setting === "auto")) {
     for (let n = 0; n < ATTEMPTS && !reply && process.env.ADAPTION_API_KEY; n++) {
       try { reply = await callLive(i as CompleteInput<unknown>, model); mode = "live"; }
       catch (e) { console.error(`[${i.agent}] model call ${n + 1} of ${ATTEMPTS} failed:`, e instanceof Error ? e.message.slice(0, 300) : e); }
@@ -56,9 +62,6 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, `${JSON.stringify({ model, ...reply }, null, 2)}\n`);
     }
-  } else {
-    const saved = await readFile(file, "utf8").then((t) => JSON.parse(t) as Reply, () => null);
-    if (saved && i.schema.safeParse(saved.output).success) { reply = saved; mode = "recorded"; }
   }
 
   const output = reply ? i.schema.parse(reply.output) : await i.rules();
