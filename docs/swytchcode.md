@@ -1,15 +1,16 @@
 # Swytchcode in Countersign
 
-Every payment, approval and email leaves through Swytchcode. There is no fallback: if Swytchcode does not answer, nothing is
-sent. Without an account (`GATEWAY=local`, the default) the same `policies.json` is judged by `src/core/policy.ts`.
+Every payment, approval and email leaves through Swytchcode. If Swytchcode does not answer, nothing is sent. The public demo has no
+mailbox, so its alerts stay in the app's outbox. Without an account (`GATEWAY=local`, the default) the same `policies.json` is judged by `src/core/policy.ts`.
 
 ## Two projects, one wall
 
 | | `swytchcode/agent` | `swytchcode/vault` |
 | --- | --- | --- |
 | Used by | the AI | our server only |
-| Can do | ask for a ticket, pay with a ticket, read our inbox | record an approval, move Stripe test money, send alerts |
-| Cannot do | reach the bank, send or delete mail, approve | be called by the agent |
+| Can do | ask for a ticket, pay with a ticket | record an approval, move Stripe test money, read our inbox, send alerts |
+| Cannot do | reach the bank or the mailbox, approve | be called by the agent, delete mail |
+| Keys it holds | the one for our verifier | our verifier, the Stripe test key, the product mailbox |
 
 One payment is five to seven calls: ticket, approval (large or first payments), pay, Stripe transfer, Stripe payout, and an alert when something is stopped.
 
@@ -38,14 +39,13 @@ After an unclear answer we never switch banks, not even after a later no, becaus
 | Rule | What it stops |
 | --- | --- |
 | `allowed-tools` | any tool that is not on the list |
-| `own-mailbox-only` | reading another mailbox |
 | `amount-above-zero` | negative amounts, which would lower the running totals |
 | `ticket-must-be-ours` | a ticket number our verifier never handed out |
 | `one-run-per-ticket` | using a ticket twice |
 | `approval-required` | paying without a person. A made-up approval is stopped by our verifier, and again by the vault's `approval-must-be-ours` |
 | `daily-cap`, `vendor-weekly-cap`, `hourly-count` | more than $250,000 a day, $150,000 a week to one vendor, or 20 payments an hour, per company |
 
-The vault has its own limits: dollars only, $150,000 for one bank movement, $2,500,000 of transfers a day across all companies,
+The vault has its own limits: one mailbox only, dollars only, $150,000 for one bank movement, $2,500,000 of transfers a day across all companies,
 30 emails an hour. Every rule carries its own tests, run by `swytchcode policy validate` and again by our test suite.
 
 Swytchcode does not count blocked calls, so our own code does: ten blocks in ten minutes stop all payments. Swytchcode counts one
@@ -89,7 +89,7 @@ hosted app can carry them. `stripe-accounts.json` holds test account ids, not ke
   logged in, the CLI saves the rules again on each switch, which hid the problem (82 versions in one day).
 - **The project's tool list does not keep a tool out.** We tried one shared set of rules. The agent's project then called
   `stripe.transfer.create`, which was not in its `tooling.json`: the CLI fetched Stripe and added it by itself. Only the rules decide,
-  so the agent's workspace has no rule that allows a bank tool, and no bank key.
+  so the agent's workspace has no rule that allows a bank or mail tool, and no key for one. Our server also runs the CLI from a copy.
 - **An approval recorded in one workspace is unknown in another.** So the approval check sits where the money moves: the vault refuses
   a transfer whose `metadata.approval_id` is not one it recorded. The agent's project only checks that an approval was named.
 - **Without a rules file and without a saved copy, the CLI allows every call.** `swy.ts` refuses to start when the file is missing.
