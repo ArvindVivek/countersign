@@ -30,13 +30,13 @@ export function Composer({ onSent }: { onSent?: () => void }) {
       let number: number | null | undefined;
       act(async () => { const r = await sendMessage(d); number = r.caseNumber; return r; }, (r) => { if (!r?.ok) return; setD(EMPTY); onSent?.(); if (number) router.push(`/app/requests/${number}`); });
     }}>
-      <div className="flex flex-wrap items-center gap-1.5"><span className="text-ink-2">Start from</span>{STARTERS.map((s) => <Button key={s.label} size="sm" onClick={() => setD(s.draft)} className={cn(d.subject === s.draft.subject && "border-accent-ink bg-accent-soft")}>{s.label}</Button>)}</div>
+      <div className="flex flex-wrap items-center gap-1.5"><span className="text-ink-3">Start from</span>{STARTERS.map((s) => <Button key={s.label} size="sm" onClick={() => setD(s.draft)} className={cn(d.subject === s.draft.subject && "border-accent-ink bg-accent-soft")}>{s.label}</Button>)}</div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">From</span><input required value={d.fromName} onChange={set("fromName")} className={cn(field, "h-8 max-md:h-10")} placeholder="Name" /></label>
-        <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Email address</span><input required type="email" value={d.fromAddr} onChange={set("fromAddr")} className={cn(field, "h-8 max-md:h-10")} placeholder="name@company.com" /></label>
+        <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">From</span><input required value={d.fromName} onChange={set("fromName")} className={cn(field, "h-10")} placeholder="Name" /></label>
+        <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Email address</span><input required type="email" value={d.fromAddr} onChange={set("fromAddr")} className={cn(field, "h-10")} placeholder="name@company.com" /></label>
       </div>
-      <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Subject</span><input required value={d.subject} onChange={set("subject")} className={cn(field, "h-8 max-md:h-10")} /></label>
-      <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Message</span><textarea required rows={9} value={d.body} onChange={set("body")} className={cn(field, "resize-y")} placeholder="Ask for money, or ask to change where it goes" /></label>
+      <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Subject</span><input required value={d.subject} onChange={set("subject")} className={cn(field, "h-10")} /></label>
+      <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Message</span><textarea required rows={6} value={d.body} onChange={set("body")} className={cn(field, "resize-y")} placeholder="Ask for money, or ask to change where it goes" /></label>
       <div className="flex items-center justify-between gap-3"><p role="status" className="min-w-0 text-ink-3">{busy ? progress?.text ?? "Sent. Each finished check shows here." : "Nothing leaves this practice company."}</p><Button type="submit" look="primary" busy={busy} disabled={!ready}><Send size={14} />Send the email</Button></div>
     </form>
   );
