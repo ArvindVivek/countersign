@@ -1,26 +1,25 @@
 "use client";
-import { ArrowRight, Columns2, Filter, Inbox, Kanban, List, PhoneCall, ShieldAlert, UserRound } from "lucide-react";
+import { Columns2, Filter, Inbox, Kanban, List } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition, type ReactNode, useEffect } from "react";
 import type { RequestKind } from "@/core/types";
-import type { CaseRow } from "@/server/contracts";
-import { Avatar, Empty, Pill, Segmented, Tile } from "@/ui/kit/bits";
+import type { CaseRow, LiveEvent, PaymentRow } from "@/server/contracts";
+import { Avatar, Empty, Pill, Segmented } from "@/ui/kit/bits";
 import { buttonClass } from "@/ui/kit/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Tip } from "@/ui/kit/overlay";
 import { CaseSkeleton, ListCard, PageHead, Wrap } from "@/ui/kit/page";
 import { SealMark } from "@/ui/kit/seal";
-import { age, cn, money } from "@/ui/lib/format";
+import { cn, money } from "@/ui/lib/format";
 import { GROUPS, KIND, groupOf, rowLook, type GroupId } from "@/ui/lib/meta";
 import { useWide } from "@/ui/lib/prefs";
-import { useNow } from "@/ui/shell/context";
-import { MoneyFlow } from "./money-flow";
+import { Activity, PaidByWeek, Totals } from "./dashboard";
 
 type View = "list" | "split" | "board";
 const VIEWS: { id: View; label: string; icon: typeof List }[] = [{ id: "list", label: "List", icon: List }, { id: "split", label: "List and details", icon: Columns2 }, { id: "board", label: "Board", icon: Kanban }];
 const DONE_SHOWN = 6;
 
-export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: ReactNode; open: number | null }) {
+export function RequestsView({ rows, paid, recent, pane, open }: { rows: CaseRow[]; paid: PaymentRow[]; recent: LiveEvent[]; pane: ReactNode; open: number | null }) {
   const params = useSearchParams();
   const router = useRouter();
   const wide = useWide("(min-width: 1180px)");
@@ -53,11 +52,12 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
     const q = new URLSearchParams(params); q.set("open", String(fallback));
     router.replace(`/app?${q}`, { scroll: false });
   }, [fallback, params, router]);
+  const whole = !only && !kind && !status;
   const filterName = [kind && KIND[kind].plural, status && GROUPS.find((g) => g.id === status)!.label].filter(Boolean).join(", ");
 
   return (
     <div className={cn("flex min-h-full flex-col", view === "split" && "h-full")}>
-      <PageHead title={only ? "Needs you" : "Requests"}>
+      <PageHead title={only ? "Needs you" : "Dashboard"}>
         <div className="flex items-center gap-2">
           <Menu>
             <MenuTrigger className={buttonClass(filterName ? "plain" : "quiet", "md")}><Filter size={14} />{filterName || "Filter"}</MenuTrigger>
@@ -82,36 +82,14 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
         </div>
       ) : (
         <Wrap className="gap-7">
-          {!only && !kind && !status && <MoneyFlow rows={rows} />}
-          <NeedsYou rows={shown.filter((r) => groupOf(r) === "needs")} />
-          {!only && <Groups rows={shown.filter((r) => groupOf(r) !== "needs")} />}
+          {whole && <div data-tour="overview"><Totals rows={rows} /></div>}
+          <div className={cn("grid grid-cols-1 gap-x-5 gap-y-7", whole && "xl:grid-cols-[minmax(0,1fr)_320px]")}>
+            <Groups rows={shown.filter((r) => !only || groupOf(r) === "needs")} />
+            {whole && <aside className="grid content-start items-start gap-5 max-xl:md:grid-cols-2"><PaidByWeek payments={paid} /><Activity recent={recent} /></aside>}
+          </div>
         </Wrap>
       )}
     </div>
-  );
-}
-
-/** What is waiting for a person, as cards. Each says the one thing to do next. */
-function NeedsYou({ rows }: { rows: CaseRow[] }) {
-  const now = useNow();
-  if (!rows.length) return null;
-  return (
-    <section aria-label="Needs you">
-      <GroupTitle label="Needs you" count={rows.length} />
-      <ul className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", rows.length % 3 !== 1 && "xl:grid-cols-3")}>
-        {rows.map((r) => { const K = KIND[r.kind], R = rowLook(r), Next = r.status === "recovering" ? ShieldAlert : r.status === "needs_approval" ? UserRound : PhoneCall; return (
-          <li key={r.id} className="min-w-0">
-            <Link href={`/app/requests/${r.number}`} data-row="" className="card card-press group flex h-full min-h-[158px] flex-col p-4">
-              <span className="flex items-center gap-2.5"><span className="md:max-lg:hidden"><Tile icon={K.icon} /></span><span className="min-w-0 flex-1 truncate text-ink-3">{K.label}</span><span className="text-xs text-ink-3 md:max-lg:hidden">{age(r.updatedAt, now)}</span><Pill tone={R.tone}><SealMark ruling={r.ruling} tone={R.tone} size={13} />{R.label}</Pill></span>
-              <span className="mt-3 line-clamp-2 text-base font-medium text-pretty">{r.title}</span>
-              <span className="mt-auto flex items-end justify-between gap-3 pt-3">
-                <span className="flex min-w-0 items-center gap-1.5 text-ink-2"><Next size={14} className="text-ink-3" /><span className="line-clamp-2">{r.nextStep.replace(/\.$/, "")}</span></span>
-                {r.amountCents > 0 ? <span className="text-lg font-semibold tracking-tight tabular-nums">{money(r.amountCents)}</span> : <ArrowRight size={16} className="text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />}
-              </span>
-            </Link>
-          </li>); })}
-      </ul>
-    </section>
   );
 }
 
@@ -148,9 +126,10 @@ function RequestRow({ r, on, onPick }: { r: CaseRow; on?: boolean; onPick?: (n: 
         onFocus={onPick && (() => onPick(r.number))}
         // A mouse click picks the row; Enter (detail 0) and double click open the page.
         onClick={onPick && ((e) => { if (e.detail === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onPick(r.number); } })}
-        className={cn("flex min-h-13 items-center gap-3 border-b border-line px-4 py-2 outline-offset-[-2px] transition-colors hover:bg-hover focus-visible:bg-hover", on && "bg-selected hover:bg-selected")}>
+        className={cn("flex min-h-14 items-center gap-3 border-b border-line px-4 py-2 outline-offset-[-2px] transition-colors hover:bg-hover focus-visible:bg-hover", on && "bg-selected hover:bg-selected")}>
         <Tip text={R.label}><span><SealMark ruling={r.ruling} tone={R.tone} size={18} /></span></Tip>
-        <span className="min-w-0 flex-1"><span className={cn("block truncate", !closed && "font-medium")}>{r.title}</span>{!closed && <span className="block truncate text-xs text-ink-3">{r.nextStep}</span>}</span>
+        <span className="min-w-0 flex-1"><span className={cn("block truncate", !closed && "font-medium")}>{r.title}</span>{!closed && <span className="block truncate text-ink-3">{r.nextStep.replace(/\.$/, "")}</span>}</span>
+        {!closed && !onPick && <Pill tone={R.tone} className="max-sm:hidden">{R.label}</Pill>}
         <Tip text={K.label}><K.icon size={15} className="text-ink-3 max-sm:hidden" /></Tip>
         <span className="text-right tabular-nums sm:w-24">{r.amountCents > 0 ? money(r.amountCents) : ""}</span>
         {r.assignee && !onPick && <Tip text={r.assignee.name}><span className="max-sm:hidden"><Avatar person={r.assignee} size={22} /></span></Tip>}
