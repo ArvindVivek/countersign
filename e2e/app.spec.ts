@@ -62,7 +62,8 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Log the call" }).first().click();
   await expect(page.getByRole("dialog").getByText("(555) 555-0172")).toBeVisible();
-  await expect(page.getByRole("dialog").getByText("Maya Okafor")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("radio", { name: "Maya Okafor" }), "whoever found the number cannot also call it").toHaveCount(0);
+  await expect(page.getByRole("dialog").getByRole("radio", { name: "Luis Ferreira" })).toHaveCount(1);
   await page.getByRole("dialog").getByText("They said yes").click();
   await page.getByRole("dialog").getByRole("checkbox").check();
   await page.getByRole("dialog").getByRole("button", { name: "Log the call" }).click();
