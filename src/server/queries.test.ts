@@ -94,6 +94,17 @@ describe("read models", () => {
     expect(await q.searchAll(a, "%")).toEqual([]);
   });
 
+  it("shows a bank account once, however many requests named it", async () => {
+    const d = await db(), ws = await createWorkspace(), owner = wid(ws, "ven_harbor"), row = { workspaceId: ws, ownerId: owner, bankName: "Quickline Bank", last4: "7731", fingerprint: "f7731" };
+    const labels = async () => (await q.getMap(ws)).edges.filter((e) => e.from === owner && e.to === "account:f7731").map((e) => e.label);
+    await d.insert(t.accounts).values({ ...row, id: wid(ws, "acc_first"), state: "rejected", validFrom: "2026-09-15T12:00:00Z" });
+    expect(await labels()).toEqual(["refused account"]);
+    await d.insert(t.accounts).values({ ...row, id: wid(ws, "acc_again"), state: "revoked", validFrom: "2026-09-16T12:00:00Z" });
+    expect(await labels()).toEqual(["refused, once on file"]);
+    await d.update(t.accounts).set({ state: "on_file" }).where(eq(t.accounts.id, wid(ws, "acc_again")));
+    expect(await labels()).toEqual(["paid at"]);
+  });
+
   it("spots an edited journal row", async () => {
     const d = await db(), [row] = await d.select().from(t.journal).where(eq(t.journal.workspaceId, b)).limit(1);
     await d.update(t.journal).set({ title: "Nothing to see here" }).where(eq(t.journal.seq, row.seq));

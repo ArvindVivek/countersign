@@ -9,7 +9,7 @@ const ICON = { vendor: Building2, employee: UserRound, account: Landmark, phone:
 const TONE = { ok: { icon: Check, cls: "text-ink-3" }, watch: { icon: Unlink, cls: "text-warn" }, bad: { icon: Ban, cls: "text-bad" } };
 /** The map's line labels, reworded to stand alone at the end of a row. */
 const SAYS: Record<string, string> = {
-  "paid at": "Paid here", "was paid at": "Paid here before", "asked to be paid at": "Asked for, not proven", "refused account": "Refused",
+  "paid at": "Paid here", "was paid at": "Paid here before", "asked to be paid at": "Asked for, not proven", "refused account": "Refused", "refused, once on file": "Refused, was on file once",
   "confirmed contact": "Confirmed", "never confirmed": "Never confirmed", "no longer trusted": "No longer trusted",
 };
 

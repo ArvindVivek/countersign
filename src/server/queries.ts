@@ -406,10 +406,13 @@ export async function getMap(ws: string): Promise<MapView> {
   const ACCOUNT = { on_file: ["paid at", "ok"], revoked: ["was paid at", "ok"], proposed: ["asked to be paid at", "watch"], rejected: ["refused account", "bad"] } as const;
   // Accounts, phones and mailboxes are keyed by what they are, so two owners of the same one meet at a single node.
   for (const a of accounts) {
-    const id = `account:${a.fingerprint}`, [text, tone] = ACCOUNT[a.state];
+    // Every request saves its own row, so one real account can have several. It gets one line that says where it stands now.
+    const states = accounts.filter((x) => x.ownerId === a.ownerId && x.fingerprint === a.fingerprint).map((x) => x.state);
+    const state = (["on_file", "rejected", "proposed", "revoked"] as const).find((s) => states.includes(s))!, id = `account:${a.fingerprint}`, tone = ACCOUNT[state][1];
+    const text = state === "rejected" && states.includes("revoked") ? "refused, once on file" : ACCOUNT[state][0];
     nodeOf.set(a.id, id);
     add({ id, kind: "account", label: `Ending ${a.last4}`, sub: a.bankName, tone });
-    edges.push({ from: a.ownerId, to: id, label: text, tone, since: iso(a.validFrom) });
+    if (!edges.some((e) => e.from === a.ownerId && e.to === id)) edges.push({ from: a.ownerId, to: id, label: text, tone, since: iso(a.validFrom) });
   }
   for (const x of contacts) {
     const kind = x.channel === "phone" ? "phone" : "mailbox", id = `${kind}:${x.value.toLowerCase()}`, sound = traceChain(x.id, contacts).unbroken;
