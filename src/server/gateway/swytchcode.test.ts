@@ -106,6 +106,29 @@ describe("the Swytchcode gateway", () => {
     expect(await mine()).toMatchObject({ state: "sent", rail: "stripe_sandbox", externalId: "tr_test" });
     expect(new Set(world.calls.filter((c) => c.tool === "stripe.transfer.create").map((c) => c.input.headers!["Idempotency-Key"])).size).toBe(1);
   });
+  it("lets only one server at a time ask the bank, and does not switch banks meanwhile", async () => {
+    await onStripe();
+    const bill = await lab.bill();
+    const t = (await gateway().createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
+    const mine = async () => (await d.select().from(payments).where(eq(payments.ticketId, t)))[0];
+    let second: Awaited<ReturnType<typeof release>> | null = null;
+    world.duringTransfer = async () => { second = await release(lab.id, (await mine()).id); };
+    expect(await gateway().execute(ctx(), args(t, bill.amountCents))).toMatchObject({ decision: "allowed" });
+    expect(second).toMatchObject({ ok: false, ruleId: "bank_unknown" });
+    expect(await mine()).toMatchObject({ state: "sent", rail: "stripe_sandbox", externalId: "tr_test" });
+    expect(world.calls.filter((c) => c.tool === "stripe.transfer.create")).toHaveLength(1);
+  });
+  it("records money that left while a freeze came in, and plans a check on it", async () => {
+    await onStripe();
+    const bill = await lab.bill();
+    const t = (await gateway().createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
+    world.duringTransfer = async () => { await d.update(payments).set({ state: "frozen" }).where(eq(payments.ticketId, t)); };
+    await gateway().execute(ctx(), args(t, bill.amountCents));
+    const [p] = await d.select().from(payments).where(eq(payments.ticketId, t));
+    expect(p).toMatchObject({ state: "sent", externalId: "tr_test", payoutId: "po_test" });
+    expect(p.checkDueAt).toBeTruthy();
+    expect((await d.select().from(journal).where(eq(journal.caseId, bill.caseId))).find((j) => j.type === "payment_sent")?.title).toContain("before the freeze");
+  });
   it("sends nothing when Swytchcode is down", async () => {
     const bill = await lab.bill();
     world.down = true;
@@ -147,7 +170,8 @@ describe("alerts", () => {
     await gateway().createTicket(ctx(), { caseId: made.caseId });
     expect((await failed())[0].body).toContain("The exact call:");
   });
-  it("a failed alert stops new tickets until it gets through", async () => {
+  it("a failed alert stops a live company's new tickets until it gets through", async () => {
+    await d.update(workspaces).set({ mode: "live" }).where(eq(workspaces.id, lab.id));
     world.mailFails = true;
     await bad(1);
     expect((await failed())[0].state).toBe("failed");
@@ -162,7 +186,14 @@ describe("alerts", () => {
     expect((await failed()).map((a) => a.state)).toEqual(["outbox"]);
     expect(world.calls.some((c) => c.tool.startsWith("gmail."))).toBe(false);
   });
+  it("a failed alert never stops a practice company, which shows it in the app", async () => {
+    world.mailFails = true;
+    await bad(1);
+    expect((await failed())[0].state).toBe("outbox");
+    expect(await verifier.issueTicket(lab.id, (await lab.bill()).caseId)).toMatchObject({ ok: true });
+  });
   it("sends no mail when another mailbox is connected", async () => {
+    await d.update(workspaces).set({ mode: "live" }).where(eq(workspaces.id, lab.id));
     world.mailbox = "someone.else@example.com";
     await bad(1);
     expect((await failed())[0].state).toBe("failed");

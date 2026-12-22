@@ -32,7 +32,9 @@ export async function sendAlert(workspaceId: string, gateEventId: string, kind: 
   if (!event) throw new Error("Unknown gate event");
   const mail = await write(event, kind);
   // Every visitor shares one real mailbox and its hourly limit, so practice attacks are only shown in the app.
-  const sent = event.attack ? await toOutbox(workspaceId) : await deliver(workspaceId, mail);
+  let sent = event.attack ? await toOutbox(workspaceId) : await deliver(workspaceId, mail);
+  // The same limit must not let one visitor stop everyone's payments, so a practice company falls back to the app.
+  if (sent.state === "failed" && (await isPractice(workspaceId))) sent = await toOutbox(workspaceId);
   const id = newId("alt");
   await d.insert(alerts).values({ id, workspaceId, gateEventId, caseId: event.caseId, ...mail, ...sent, at: event.at });
   if (sent.state === "failed")
@@ -50,6 +52,11 @@ export async function alarmWorks(workspaceId: string): Promise<boolean> {
     await d.update(alerts).set(again).where(eq(alerts.id, a.id));
   }
   return true;
+}
+
+async function isPractice(workspaceId: string): Promise<boolean> {
+  const [w] = await (await db()).select({ mode: workspaces.mode }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  return w?.mode !== "live";
 }
 
 async function toOutbox(workspaceId: string): Promise<{ state: AlertState; toAddr: string; externalId: string | null }> {
