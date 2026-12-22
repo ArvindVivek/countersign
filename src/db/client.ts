@@ -25,10 +25,10 @@ export async function openLocal(target: "memory" | "disk"): Promise<Db> {
   return drizzle(pg, { schema }) as unknown as Db;
 }
 
-/** Hosted Postgres when DATABASE_URL is set, otherwise the local copy. One connection per process. */
+/** Hosted Postgres when DATABASE_URL is set, otherwise the local copy, which LOCAL_DB=memory throws away on exit. One connection per process. */
 export function db(): Promise<Db> {
   slot.__countersignDb ??= process.env.DATABASE_URL
     ? Promise.resolve(drizzlePg(postgres(process.env.DATABASE_URL, { prepare: false, max: 4 }), { schema }) as unknown as Db)
-    : openLocal("disk");
+    : openLocal(process.env.LOCAL_DB === "memory" ? "memory" : "disk");
   return slot.__countersignDb;
 }
