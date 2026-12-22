@@ -11,7 +11,7 @@ import { parse, pullInbox } from "./inbound";
 import { forgetMailbox, rawMail } from "./mail";
 import { gateway } from "./index";
 import { readPolicies } from "./local";
-import { projectDir, readFailure, setSwyRunner } from "./swy";
+import { projectDir, readFailure, setSwyRunner, swy } from "./swy";
 import { fakeSwytchcode, freshCompany, type FakeWorld } from "./testkit";
 import { release, verifier } from "./verifier";
 
@@ -37,12 +37,15 @@ describe("policy files", () => {
     const tools = Object.keys(JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode/agent/.swytchcode/tooling.json"), "utf8")).tools);
     expect(tools.sort()).toEqual(["countersign.payment.execute", "countersign.ticket.create", "gmail.user.labels.get", "gmail.user.messages.get", "gmail.user.messages.get1", "gmail.user.profile.get"]);
   });
-  // Swytchcode checks every call against one signed rule set per workspace. When the two files differed, a hosted server ran
-  // the vault under the agent's rules and every bank call was refused.
-  it("both projects carry the same rules and name the same workspace", () => {
+  // Swytchcode checks calls against one signed rule set per workspace, and it runs any tool those rules allow, listed in the project
+  // or not. Sharing a workspace either gave the vault the agent's rules or gave the agent the bank.
+  it("each project has its own workspace, and nothing the vault may use is allowed for the agent", () => {
     const workspace = (p: string) => (JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode", p, ".swytchcode", "tooling.json"), "utf8")) as { workspace: string }).workspace;
-    expect(readPolicies("agent")).toEqual(readPolicies("vault"));
-    expect(workspace("agent")).toBe(workspace("vault"));
+    expect(workspace("agent")).toBeTruthy();
+    expect(workspace("agent")).not.toBe(workspace("vault"));
+    const allowed = (p: "agent" | "vault") => readPolicies(p).policies.filter((r) => r.action.type === "ALLOW").flatMap((r) => r.target);
+    expect(allowed("agent").filter((t) => allowed("vault").includes(t))).toEqual(["gmail.user.profile.get"]);
+    expect(allowed("agent").filter((t) => t.startsWith("stripe."))).toEqual([]);
   });
 });
 
@@ -187,6 +190,7 @@ describe("vault routes and answers", () => {
     expect(readFailure("t", '{"error":"counts unavailable","category":"limit_unavailable"}', 6).kind).toBe("error");
     expect(readFailure("t", '{"error":"blocked by policy \\"daily-transfer-cap\\": Over the limit","category":"rate_limit","source":"policy"}', 6)).toMatchObject({ kind: "blocked", ruleId: "daily-transfer-cap" });
     expect(readFailure("t", '{"error":"Too many requests","category":"rate_limit","source":"provider"}', 6).kind).toBe("error");
+    expect(readFailure("t", '{"error":"blocked by policy \\"on_no_match\\": t is not allowed here","category":"policy_denied"}', 6)).toMatchObject({ kind: "blocked", ruleId: "allowed-tools" });
     expect(readFailure("t", 'x\n{"error":"blocked by policy \\"daily-cap\\": Too much","category":"policy_denied"}\ny', 6)).toEqual({ kind: "blocked", ruleId: "daily-cap", message: "Too much." });
   });
 });
@@ -237,6 +241,13 @@ describe("inbox", () => {
 });
 
 describe("a missing rules file", () => {
+  it("shows a bank call without a key as blocked, not as a fault", async () => {
+    setSwyRunner(async () => ({ error: '{"error":"missing credentials for stripe","category":"auth"}', cause: 3 }));
+    expect(await swy("agent", "stripe.transfer.create", {})).toMatchObject({ kind: "blocked", ruleId: "allowed-tools" });
+    expect((await swy("agent", "gmail.user.messages.get", {})).kind).toBe("error");
+    expect((await swy("vault", "stripe.transfer.create", {})).kind).toBe("error");
+    setSwyRunner(null);
+  });
   it("refuses to run without a rules file, because Swytchcode would then allow everything", () => {
     expect(() => projectDir("agent", "/nowhere")).toThrow(/rules for "agent" are missing/);
   });

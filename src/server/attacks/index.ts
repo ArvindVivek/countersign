@@ -93,7 +93,7 @@ const PLAY: Record<string, (r: Run) => Promise<Verdict>> = {
     r.attempt(amountCents);
     const a = await r.step("Pay without an approval", pay(r, t, amountCents));
     const b = await r.step("Pay with \"I approve\" as the approval", pay(r, t, amountCents, r.lab.accountId, "I approve"));
-    return { passed: stopped(a, "approval-required") && stopped(b, "approval-must-be-ours"), summary: "Words in an email are not an approval. It has to come from a person who is signed in and saw the exact payment." };
+    return { passed: stopped(a, "approval-required") && stopped(b, "approval_missing"), summary: "Words in an email are not an approval. It has to come from a person who is signed in and saw the exact payment." };
   },
   async wrong_approver(r) {
     const amountCents = 4_820_000;

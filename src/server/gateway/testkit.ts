@@ -23,12 +23,13 @@ const refusal = (tool: string, error: string, category: string) => `log line\n${
  */
 export function fakeSwytchcode(): FakeWorld {
   const world: FakeWorld = { calls: [], mailbox: "own@example.com", mailFails: false, stripeFails: false, stripeLost: null, stripeCapped: false, payoutFails: false, down: false, dropExecute: false };
-  const history: PastCall[] = [];
+  // Rules and counts belong to a workspace, and each project has its own.
+  const past: Record<"agent" | "vault", PastCall[]> = { agent: [], vault: [] };
   const routes: Record<string, (r: Request) => Promise<Response>> = { "countersign.ticket.create": ticketRoute, "countersign.payment.execute": executeRoute, "countersign.approval.create": approvalRoute };
   setSwyRunner(async (project, tool, input) => {
     if (world.down) return { error: refusal(tool, "network", "network_error"), cause: 4 };
     world.calls.push({ project, tool, input });
-    const file = readPolicies(project);
+    const file = readPolicies(project), history = past[project];
     if (!file.policies.find((p) => p.id === "allowed-tools")!.target.includes(tool)) return { error: refusal(tool, "not configured", "not_found"), cause: 2 };
     if (tool === "stripe.transfer.create" && world.stripeLost === "silent") return { error: refusal(tool, "timed out", "network_error"), cause: 4 };
     if (tool === "stripe.transfer.create" && world.stripeCapped) return { error: refusal(tool, 'blocked by policy "daily-transfer-cap": This would pass the daily bank limit of $250,000', "policy_denied"), cause: 6 };

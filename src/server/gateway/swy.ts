@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
@@ -45,18 +45,24 @@ function childEnv(): Record<string, string> {
   };
 }
 
+const rulesFile = (dir: string) => path.join(dir, ".swytchcode", "integrations", "policies.json");
+const copies = new Set<string>();
 /**
- * The CLI writes lock files next to its config, so a read-only deployment runs from a copy in the temp folder.
- * Without a rules file the CLI allows every call, so a missing one stops us here.
+ * Every call runs from a copy in the temp folder. A deployment is read-only, and the CLI also changes the project it runs in: asked
+ * for a tool the project does not list, it downloads the service and adds it. Without a rules file the CLI allows every call, so a
+ * missing one stops us here.
  */
 export function projectDir(p: SwyProject, root = process.cwd()): string {
-  const source = path.join(root, "swytchcode", p);
-  if (!existsSync(path.join(source, ".swytchcode", "integrations", "policies.json"))) throw new Error(`The Swytchcode rules for "${p}" are missing`);
-  if (!hosted()) return source;
-  const copy = path.join(STATE, p);
-  if (!existsSync(copy)) cpSync(source, copy, { recursive: true });
+  const source = path.join(root, "swytchcode", p), copy = path.join(STATE, `${p}-${process.pid}`);
+  if (copies.has(copy) && existsSync(rulesFile(copy))) return copy;
+  if (!existsSync(rulesFile(source))) throw new Error(`The Swytchcode rules for "${p}" are missing`);
+  cpSync(source, copy, { recursive: true, force: true });
+  copies.add(copy);
   return copy;
 }
+/** True when a rule of this project allows the tool. */
+const allows = (p: SwyProject, tool: string) =>
+  (JSON.parse(readFileSync(rulesFile(projectDir(p)), "utf8")) as { policies: { target: string[]; action: { type: string } }[] }).policies.some((r) => r.action.type === "ALLOW" && r.target.includes(tool));
 
 const run = (args: string[], project: SwyProject, input: string) => new Promise<number | null>((resolve, reject) => {
   const env = childEnv();
@@ -125,6 +131,8 @@ export async function swy(project: SwyProject, tool: string, input: SwyInput): P
     const v = reply.value as { status_code?: number; data?: unknown } | null;
     return typeof v?.status_code === "number" ? { kind: "ok", status: v.status_code, data: v.data } : { kind: "error", message: UNREACHABLE };
   }
+  // Swytchcode looks for a key before it looks at the rules. The agent's workspace has no bank key, so that is where a bank call ends.
+  if (reply.cause === 3 && project === "agent" && !allows("agent", tool)) return { kind: "blocked", ruleId: "allowed-tools", message: `The agent has no key for ${tool}, and no rule allows it.` };
   return readFailure(tool, reply.error, reply.cause ?? null);
 }
 
@@ -138,7 +146,9 @@ export function readFailure(tool: string, text: string, exit: number | null): Sw
   // A limit in our own rules comes back as "rate_limit" from "policy". The call was never sent, so it is a clear no.
   if (exit === 6 && (detail.category === "policy_denied" || detail.source === "policy")) {
     const m = said.match(/^blocked by policy "([^"]+)": ([\s\S]+)$/);
-    return { kind: "blocked", ruleId: m?.[1] ?? "allowed-tools", message: m ? sentence(m[2]) : `No rule allows ${tool}, so it was blocked.` };
+    // "on_no_match" means no rule allows this tool at all.
+    if (!m || m[1] === "on_no_match") return { kind: "blocked", ruleId: "allowed-tools", message: `No rule allows ${tool}, so it was blocked.` };
+    return { kind: "blocked", ruleId: m[1], message: sentence(m[2]) };
   }
   if (exit === 7) return { kind: "blocked", ruleId: "approval-required", message: "A person has to approve this first." };
   console.error("[swytchcode]", tool, `exit ${exit}`, detail.category ?? "no category");
