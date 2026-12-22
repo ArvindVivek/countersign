@@ -6,8 +6,7 @@ import { sendMessage } from "@/app/actions";
 import { field } from "@/ui/case/case-actions";
 import { Button } from "@/ui/kit/button";
 import { cn } from "@/ui/lib/format";
-import { useAct } from "@/ui/lib/use-act";
-import { useProgress } from "@/ui/lib/use-progress";
+import { useLive } from "@/ui/live/stage";
 
 interface Draft { fromName: string; fromAddr: string; subject: string; body: string }
 const STARTERS: { label: string; draft: Draft }[] = [
@@ -20,15 +19,15 @@ const EMPTY: Draft = { fromName: "", fromAddr: "", subject: "", body: "" };
 
 export function Composer({ onSent }: { onSent?: () => void }) {
   const [d, setD] = useState<Draft>(EMPTY);
-  const [act, busy] = useAct();
-  const progress = useProgress(busy ? "email" : null);
+  const { run, show } = useLive(), busy = !!show;
   const router = useRouter();
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const ready = Object.values(d).every((v) => v.trim());
   return (
     <form className="grid grid-cols-1 gap-3" action={() => {
       let number: number | null | undefined;
-      act(async () => { const r = await sendMessage(d); number = r.caseNumber; return r; }, (r) => { if (!r?.ok) return; setD(EMPTY); onSent?.(); if (number) router.push(`/app/requests/${number}`); });
+      onSent?.();
+      run(d.subject, async () => { const r = await sendMessage(d); number = r.caseNumber; return r; }, () => { setD(EMPTY); if (number) router.push(`/app/requests/${number}`); });
     }}>
       <div className="flex flex-wrap items-center gap-1.5"><span className="text-ink-3">Start from</span>{STARTERS.map((s) => <Button key={s.label} size="sm" onClick={() => setD(s.draft)} className={cn(d.subject === s.draft.subject && "border-accent-ink bg-accent-soft")}>{s.label}</Button>)}</div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -37,7 +36,7 @@ export function Composer({ onSent }: { onSent?: () => void }) {
       </div>
       <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Subject</span><input required value={d.subject} onChange={set("subject")} className={cn(field, "h-10")} /></label>
       <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Message</span><textarea required rows={6} value={d.body} onChange={set("body")} className={cn(field, "resize-y")} placeholder="Ask for money, or ask to change where it goes" /></label>
-      <div className="flex items-center justify-between gap-3"><p role="status" className="min-w-0 text-ink-3">{busy ? progress?.text ?? "Sent. Each finished check shows here." : "Nothing leaves this practice company."}</p><Button type="submit" look="primary" busy={busy} disabled={!ready}><Send size={14} />Send the email</Button></div>
+      <div className="flex items-center justify-between gap-3"><p className="min-w-0 text-ink-3">Nothing leaves this practice company.</p><Button type="submit" look="primary" busy={busy} disabled={!ready}><Send size={14} />Send the email</Button></div>
     </form>
   );
 }
