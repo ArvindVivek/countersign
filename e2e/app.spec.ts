@@ -64,6 +64,7 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await expect(page.getByRole("dialog").getByText("(555) 555-0172")).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Maya Okafor")).toHaveCount(0);
   await page.getByRole("dialog").getByText("They said yes").click();
+  await page.getByRole("dialog").getByRole("checkbox").check();
   await page.getByRole("dialog").getByRole("button", { name: "Log the call" }).click();
   await expect(page.getByRole("main").getByText("Proven").filter({ visible: true }).first()).toBeVisible();
 });

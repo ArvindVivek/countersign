@@ -18,7 +18,20 @@ agent -> Swytchcode (agent rules) -> /api/vault/execute -> our verifier -> Swytc
 ```
 
 Swytchcode checks that the call is allowed. Our verifier (`src/server/gateway/verifier.ts`) checks that it is true: it reads
-the evidence from the database again, compares every field with the ticket, and trusts nothing the caller says.
+the evidence from the database again, compares every field with the ticket, and trusts nothing the caller says. In the same locked
+step it checks that the account itself was proven, that the invoice was not paid before, and that the order and the receipt still
+have enough left (`order_used_up`), counting payments that are waiting, sent or arrived.
+
+## When the bank does not say yes
+
+| What happened | What we do |
+| --- | --- |
+| A clear no: a rule stopped the call, or the bank answered with a 4xx | No money moved. A practice company is paid by our practice bank instead, and the journal says why. A live company never switches: its payment waits. |
+| No clear answer: a timeout, a 5xx, or "too many requests" | We say "We do not know yet if the bank took this payment" and the payment waits. |
+
+Running the case again sends a waiting payment again with the same `Idempotency-Key`, so the bank cannot pay it twice. That goes
+through our verifier (`verifier.release`), not a second `countersign.payment.execute`, because `one-run-per-ticket` already counted the ticket.
+After an unclear answer we never switch banks, not even after a later no, because the first try may have paid.
 
 ## Agent rules
 
@@ -53,7 +66,11 @@ To run the app on Swytchcode set `GATEWAY=swytchcode`, `VAULT_KEY`, `APP_URL` (w
 `ALERT_TO` and `STRIPE_SECRET_KEY` (used only if it starts with `sk_test_`).
 
 `ALERT_TO` is also the only mailbox the app may touch. Before the first mail call of each process we ask Gmail whose mailbox is
-connected, and make no mail call if it is a different one.
+connected, and make no mail call if it is a different one. Alerts from the attack lab stay in the app's outbox, because all visitors
+share this mailbox and its hourly limit.
+
+An email from this mailbox counts as proof only if Gmail's own `Authentication-Results` header, the topmost one, shows `dmarc=pass` for the
+sender's domain. Mail that Gmail did not check, such as mail written straight into the mailbox, is read but proves nothing.
 
 ## What goes in git
 
