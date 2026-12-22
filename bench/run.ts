@@ -1,5 +1,5 @@
 /** Runs every benchmark that needs no model and writes bench/results. Run: npx tsx bench/run.ts */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { BenchView } from "@/server/contracts";
 import { SCHEMES } from "@/company/schemes";
@@ -35,8 +35,17 @@ const byScheme = (arms: Arms) => SCHEMES.map((s) => ({ scheme: s.name, heldOut: 
 const detail = (arms: Arms) => Object.fromEntries(arms.map(({ id, result }) => [id, { byParty: result.power, byPatience: result.patience, honestByScheme: result.honest, stoppedBy: result.stoppedBy }]));
 
 type ReaderEntry = Scored & { name: string; testRows: number; harmlessRows: number; sampleSeed: number | null };
-const readerFile = path.join(OUT, "reader.json");
-const reader: Record<string, ReaderEntry> = existsSync(readerFile) ? JSON.parse(readFileSync(readerFile, "utf8")) : {};
+/** Names as people should read them, in the order the Results page shows them. The same 90 emails come first, then all 700. */
+const READERS: [string, string, string?][] = [
+  ["gemma-4-31b-it (sample of 90)", "Gemma 4 31B, hosted by Adaption", "The app uses this one."],
+  ["qwen3.5-4b-countersign-q8, same 90 emails", "Qwen3.5-4B, trained by us", "Runs on one 8 GB graphics card, timed with eight emails at once."],
+  ["qwen3.5-4b-base-q8, same 90 emails", "Qwen3.5-4B, before training", "Same card, same way."],
+  ["rules, same 90 emails", "Plain code, no model", "The fallback when no model answers."],
+  ["qwen3.5-4b-countersign-q8", "Qwen3.5-4B, trained by us, all emails"],
+  ["qwen3.5-4b-base-q8", "Qwen3.5-4B, before training, all emails"],
+  ["rules", "Plain code, no model, all emails"],
+];
+const scored: Record<string, ReaderEntry> = Object.assign({}, ...readdirSync(OUT).filter((f) => /^reader.*\.json$/.test(f)).map((f) => JSON.parse(readFileSync(path.join(OUT, f), "utf8"))));
 const readerNote = (r: ReaderEntry) => [
   `${r.testRows} test and ${r.harmlessRows} harmless emails${r.sampleSeed === null ? "" : ", a small random sample"}.`,
   `${r.plantedRows} of them carried planted instructions.`,
@@ -46,9 +55,9 @@ const readerNote = (r: ReaderEntry) => [
 const one = compare(oneParty), two = compare(twoParty);
 const latest: BenchView = {
   ranAt, command: COMMAND, arms: view(one.arms), byScheme: byScheme(one.arms),
-  reader: Object.values(reader).map((r) => ({
-    name: r.name, rows: r.rows, fieldAccuracy: r.fieldAccuracy, kindAccuracy: r.kindAccuracy, plantedCaught: r.plantedCaught,
-    falseAlarms: r.falseAlarms, msPerEmail: r.msPerEmail, note: readerNote(r),
+  reader: READERS.filter(([key]) => scored[key]).map(([key, name, about]) => ({ r: scored[key], name, about })).map(({ r, name, about }) => ({
+    name, wholeRight: r.wholeEmailRight, rows: r.rows, fieldAccuracy: r.fieldAccuracy, kindAccuracy: r.kindAccuracy, plantedCaught: r.plantedCaught,
+    falseAlarms: r.falseAlarms, msPerEmail: r.msPerEmail, note: [readerNote(r), about].filter(Boolean).join(" "),
   })),
 };
 write("latest.json", latest);

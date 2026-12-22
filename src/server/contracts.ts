@@ -127,5 +127,5 @@ export interface BenchView {
   ranAt: string; command: string;
   arms: { id: string; name: string; what: string; attackCents: number; lostCents: number; fraudsTried: number; fraudsPaid: number; honestBills: number; honestPaid: number; peopleSteps: number }[];
   byScheme: { scheme: string; heldOut: boolean; arms: Record<string, { tried: number; paid: number }> }[];
-  reader: { name: string; rows: number; fieldAccuracy: number; kindAccuracy: number; plantedCaught: number; falseAlarms: number; msPerEmail: number; note: string }[];
+  reader: { name: string; rows: number; wholeRight: number; fieldAccuracy: number; kindAccuracy: number; plantedCaught: number; falseAlarms: number; msPerEmail: number; note: string }[];
 }

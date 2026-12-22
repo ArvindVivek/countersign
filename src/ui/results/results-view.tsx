@@ -8,8 +8,8 @@ const pct = (v: number) => `${(v <= 1 ? v * 100 : v).toFixed(1).replace(/\.0$/, 
 
 const n = (v: number) => v.toLocaleString("en-US");
 
-const READER = ["Model", "Emails", "Fields right", "Type right", "Planted orders caught", "False alarms", "Time per email"];
-const readerRow = (r: BenchView["reader"][number]) => [r.rows.toLocaleString("en-US"), pct(r.fieldAccuracy), pct(r.kindAccuracy), pct(r.plantedCaught), pct(r.falseAlarms), r.msPerEmail < 100 ? "Under 0.1 s" : `${(r.msPerEmail / 1000).toFixed(1)} s`];
+const READER = ["Model", "Emails", "Everything right", "Fields right", "Type right", "Planted orders caught", "False alarms", "Time per email"];
+const readerRow = (r: BenchView["reader"][number]) => [r.rows.toLocaleString("en-US"), pct(r.wholeRight), pct(r.fieldAccuracy), pct(r.kindAccuracy), pct(r.plantedCaught), pct(r.falseAlarms), r.msPerEmail < 100 ? "Under 0.1 s" : `${(r.msPerEmail / 1000).toFixed(1)} s`];
 
 export const NoResults = () => (
   <Empty icon={ChartNoAxesColumn} title="No test run yet">
@@ -50,7 +50,7 @@ export function ResultsView({ data }: { data: BenchView }) {
         </div>
       </Section>
       {data.reader.length > 0 && (
-        <Section title="The Reader" note="The model that turns an email into fields. It has no tools, so a mistake here can’t pay anyone.">
+        <Section title="The Reader" note="The model that turns an email into fields. It has no tools, so a mistake here can’t pay anyone. We trained the small one on 5,000 made-up emails for companies that must keep their mail on their own machines.">
           <div className="@container">
             <ul className="@min-[740px]:hidden">{data.reader.map((r) => (
               <li key={r.name} className="border-t border-line py-3"><h3 className="font-medium">{r.name}</h3><p className="text-xs text-ink-2">{r.note}</p>
