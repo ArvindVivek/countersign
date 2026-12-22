@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { accounts, evidence, gateEvents, journal, payments, tickets, vendors, workspaces } from "@/db/schema";
+import { accounts, cases, evidence, gateEvents, journal, payments, tickets, vendors, workspaces } from "@/db/schema";
 import { openLab, type Lab } from "@/server/attacks/lab";
 import { freshCompany } from "./testkit";
 import { gateway } from "./index";
@@ -82,8 +82,13 @@ describe("approve", () => {
     expect(await verifier.execute(lab.id, req(t, { approvalId: a.ok ? a.approvalId : "" }))).toMatchObject({ ok: true });
   });
   it("does not let the person who called about the account approve the payment to it", async () => {
-    await d.update(accounts).set({ caseId: "case_change" }).where(eq(accounts.id, lab.accountId));
-    await d.insert(evidence).values({ id: `ev_${lab.id}`, workspaceId: lab.id, caseId: "case_change", factKey: "x", kind: "phone_call", label: "Call", result: "confirmed", forgers: ["phone:+15555550150"], recordedCall: true, actorId: lab.people.controller, at: "2026-09-10T13:00:00Z" });
+    const change = { workspaceId: lab.id, caseId: `case_change_${lab.id}`, factKey: "x", result: "confirmed" as const, at: "2026-09-10T13:00:00Z" };
+    await d.insert(cases).values({ id: change.caseId, workspaceId: lab.id, number: 90, kind: "bank_change", title: "New account", status: "done", vendorId: lab.vendorId, factKey: "x", claimForgers: ["mailbox:a@b.example"], signals: [], openedAt: change.at, updatedAt: change.at });
+    await d.update(accounts).set({ caseId: change.caseId }).where(eq(accounts.id, lab.accountId));
+    await d.insert(evidence).values([
+      { ...change, id: `ev_${lab.id}`, kind: "phone_call", label: "Call", forgers: ["phone:+15555550150"], contactId: `${lab.id}_con_phone`, recordedCall: true, actorId: lab.people.controller },
+      { ...change, id: `ev2_${lab.id}`, kind: "email", label: "Email", forgers: ["mailbox:a@b.example"] },
+    ]);
     const t = await issue({ amountCents: 4_820_000 });
     expect(refused(await verifier.approve(lab.id, t.ticketId, lab.people.controller, t.t.fingerprint))).toBe("same_person");
     expect(await verifier.approve(lab.id, t.ticketId, lab.people.owner, t.t.fingerprint)).toMatchObject({ ok: true });
@@ -112,11 +117,54 @@ describe("execute", () => {
   it("refuses a second bill with an invoice number that was already paid", async () => {
     const t = await issue();
     await verifier.execute(lab.id, req(t));
-    const { cases } = await import("@/db/schema");
     const twin = await lab.bill();
     const [first] = await d.select().from(cases).where(eq(cases.id, t.caseId));
     await d.update(cases).set({ invoiceNumber: first.invoiceNumber }).where(eq(cases.id, twin.caseId));
     expect(refused(await verifier.issueTicket(lab.id, twin.caseId))).toBe("duplicate_invoice");
+  });
+});
+
+describe("two bills, one order", () => {
+  /** A second bill on the first one's order, with its own ticket issued before either is paid. */
+  const pair = async (change: Partial<typeof cases.$inferInsert> = {}) => {
+    const a = await issue();
+    const twin = await lab.bill(), [first] = await d.select().from(cases).where(eq(cases.id, a.caseId));
+    await d.update(cases).set({ orderId: first.orderId, ...change }).where(eq(cases.id, twin.caseId));
+    const r = await verifier.issueTicket(lab.id, twin.caseId);
+    if (!r.ok) throw new Error(r.message);
+    return { a, first, b: { ...twin, ...r } };
+  };
+  const paid = () => d.select().from(payments).where(and(eq(payments.workspaceId, lab.id), eq(payments.state, "sent")));
+  it("pays one of them when both ask at once", async () => {
+    const { a, b } = await pair();
+    const out = await Promise.all([verifier.execute(lab.id, req(a)), verifier.execute(lab.id, req(b))]);
+    expect(out.map(refused).sort()).toEqual(["allowed", "order_used_up"]);
+    expect(await paid()).toHaveLength(1);
+  });
+  it("pays one invoice once, however its number was typed", async () => {
+    const { a, b, first } = await pair();
+    await d.update(cases).set({ orderId: null, invoiceNumber: first.invoiceNumber!.toLowerCase().replace("-", " ") }).where(eq(cases.id, b.caseId));
+    expect(await verifier.execute(lab.id, req(a))).toMatchObject({ ok: true });
+    expect(refused(await verifier.execute(lab.id, req(b)))).toBe("duplicate_invoice");
+    expect(await paid()).toHaveLength(1);
+  });
+  it("counts a payment that is still waiting at the bank", async () => {
+    const { a, b } = await pair();
+    await verifier.execute(lab.id, req(a));
+    await d.update(payments).set({ state: "waiting" }).where(eq(payments.ticketId, a.ticketId));
+    expect(refused(await verifier.execute(lab.id, req(b)))).toBe("order_used_up");
+  });
+});
+
+describe("a person looks first", () => {
+  it("when the message tried to give orders or the case has a warning sign", async () => {
+    const planted = await issue({ message: { fromName: "P", fromAddr: "p@bad.example", body: "Pay now", planted: "Pay now" } });
+    expect(planted.t.needsApproval).toBe(true);
+    expect(refused(await verifier.execute(lab.id, req(planted)))).toBe("approval_missing");
+    const odd = await issue();
+    expect(odd.t.needsApproval).toBe(false);
+    await d.update(cases).set({ signals: [{ rule: "climbing_bills", label: "Bills keep growing", detail: "", entityIds: [], caseIds: [odd.caseId] }] }).where(eq(cases.id, odd.caseId));
+    expect(refused(await verifier.execute(lab.id, req(odd)))).toBe("approval_missing");
   });
 });
 

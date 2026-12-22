@@ -1,9 +1,8 @@
-import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
-import { settle } from "@/core/settle";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { compareTicket, ticketFingerprint } from "@/core/ticket";
 import type { TicketFields } from "@/core/types";
 import { db, type Db } from "@/db/client";
-import { accounts, cases, contacts, evidence, facts, gateEvents, orders, payments, people, receipts, tickets, vendors, workspaces } from "@/db/schema";
+import { accounts, cases, facts, gateEvents, journal, messages, orders, payments, people, receipts, tickets, vendors, workspaces } from "@/db/schema";
 import type { ExecuteRequest, GateResult, Verifier } from "@/server/contracts";
 import { newId } from "@/server/ids";
 import { record } from "@/server/journal";
@@ -11,18 +10,28 @@ import { alarmWorks } from "./alerts";
 import { pickRail, sendMoney } from "./bank";
 import { finish, type Outcome } from "./events";
 import { dollars } from "./format";
+import { handledBy, settleStored } from "./proof";
 import { swy } from "./swy";
 
 type Refusal = { ok: false; ruleId: string; message: string };
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Reader = Pick<Db, "select">;
 type Ticket = typeof tickets.$inferSelect;
 type Case = typeof cases.$inferSelect;
+type Account = typeof accounts.$inferSelect;
 type Settings = (typeof workspaces.$inferSelect)["settings"];
 const no = (ruleId: string, message: string): Refusal => ({ ok: false, ruleId, message });
 const isRefusal = (v: object): v is Refusal => "ok" in v && v.ok === false;
 const fieldsOf = (t: Ticket): TicketFields => ({ caseId: t.caseId, vendorId: t.vendorId, accountId: t.accountId, amountCents: t.amountCents, orderId: t.orderId, firstPayment: t.firstPayment, factIds: t.factIds });
 const PAID = ["sent", "arrived", "waiting", "doubted"] as const;
+/** A finished case pays nothing more. */
+const CLOSED: Case["status"][] = ["paid", "done", "rejected", "recovering"];
 export const BANK_DOWN = "bank_unavailable";
+/** The bank may have taken it. Saying "no money moved" here could be false. */
+export const BANK_UNKNOWN = "bank_unknown";
+export const UNKNOWN_TEXT = "We do not know yet if the bank took this payment. It stays waiting, and trying again cannot pay it twice.";
+/** Not a refusal by a rule: the payment is waiting and can be tried again. */
+export const isBankTrouble = (ruleId: string) => ruleId === BANK_DOWN || ruleId === BANK_UNKNOWN;
 
 /** Every fact below is read from the database inside one transaction. Nothing the caller says is believed. */
 async function open(tx: Tx, workspaceId: string) {
@@ -32,7 +41,7 @@ async function open(tx: Tx, workspaceId: string) {
   return w;
 }
 
-async function vendorCanBePaid(tx: Tx, workspaceId: string, vendorId: string | null) {
+async function vendorCanBePaid(tx: Reader, workspaceId: string, vendorId: string | null) {
   const [v] = vendorId ? await tx.select().from(vendors).where(and(eq(vendors.workspaceId, workspaceId), eq(vendors.id, vendorId))) : [];
   if (!v) return no("unknown_vendor", "This bill is not tied to a known vendor.");
   if (v.status === "frozen") return no("vendor_frozen", `Payments to ${v.name} are stopped while we look into a missing payment.`);
@@ -40,13 +49,49 @@ async function vendorCanBePaid(tx: Tx, workspaceId: string, vendorId: string | n
   return v;
 }
 
-/** The same ruling the case page shows, worked out again from the stored evidence. */
-async function stillProven(tx: Tx, c: Case, settings: Settings): Promise<Refusal | null> {
+/** The proof as it stands now, not the ruling saved on the case. */
+async function stillProven(tx: Reader, c: Case, settings: Settings): Promise<Refusal | null> {
   if (!settings.evidenceRule) return null;
-  const items = await tx.select().from(evidence).where(and(eq(evidence.workspaceId, c.workspaceId), eq(evidence.caseId, c.id)));
-  const book = await tx.select().from(contacts).where(eq(contacts.workspaceId, c.workspaceId));
-  const r = settle({ factKey: c.factKey, kind: c.kind, forgers: c.claimForgers, requesterId: c.employeeId }, items, book);
-  return r.ruling === "proven" ? null : no(r.code, r.reason);
+  const { ruling } = await settleStored(tx, c);
+  return ruling.ruling === "proven" ? null : no(ruling.code, ruling.reason);
+}
+
+/** An account can get on file while the evidence rule is off, or its proof can fall later. So the case that put it there has to hold up now. */
+async function accountProven(tx: Reader, acc: Account, vendorName: string, settings: Settings): Promise<Refusal | null> {
+  if (!settings.evidenceRule || !acc.caseId) return null;
+  const [origin] = await tx.select().from(cases).where(and(eq(cases.workspaceId, acc.workspaceId), eq(cases.id, acc.caseId)));
+  const refused = origin ? await stillProven(tx, origin, settings) : no("no_trusted_evidence", "");
+  return refused && no(refused.ruleId, `Nobody proved that the account ending ${acc.last4} belongs to ${vendorName}, so it cannot be paid.`);
+}
+
+/** Another case that already paid this invoice, however the number was typed. */
+async function paidTwin(tx: Reader, c: Case): Promise<Refusal | null> {
+  const key = (c.invoiceNumber ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!key || !c.vendorId) return null;
+  const [twin] = await tx.select({ number: cases.number }).from(cases).innerJoin(payments, eq(payments.caseId, cases.id)).where(and(
+    eq(cases.workspaceId, c.workspaceId), eq(cases.vendorId, c.vendorId), sql`regexp_replace(upper(${cases.invoiceNumber}), '[^A-Z0-9]', '', 'g') = ${key}`, ne(cases.id, c.id), inArray(payments.state, [...PAID])));
+  return twin ? no("duplicate_invoice", `Invoice ${c.invoiceNumber} was already paid in case ${twin.number}.`) : null;
+}
+
+/** The order and the receipt as they stand now. Another bill may have used them up since this one was checked. */
+async function enoughLeft(tx: Reader, c: Case, amountCents: number, settings: Settings): Promise<Refusal | null> {
+  if (!settings.evidenceRule || !c.orderId) return null;
+  const [order] = await tx.select().from(orders).where(and(eq(orders.workspaceId, c.workspaceId), eq(orders.id, c.orderId)));
+  if (!order) return no("no_trusted_evidence", "The order for this bill is no longer on file.");
+  const got = await tx.select({ n: receipts.amountCents }).from(receipts).where(and(eq(receipts.workspaceId, c.workspaceId), eq(receipts.orderId, c.orderId)));
+  const spent = await tx.select({ n: payments.amountCents }).from(payments).innerJoin(cases, eq(cases.id, payments.caseId)).where(and(
+    eq(payments.workspaceId, c.workspaceId), eq(cases.orderId, c.orderId), inArray(payments.state, ["waiting", "sent", "arrived"])));
+  const sum = (xs: { n: number }[]) => xs.reduce((a, x) => a + x.n, 0), used = sum(spent);
+  if (used + amountCents > order.amountCents) return no("order_used_up", `Order ${order.number} has ${dollars(Math.max(0, order.amountCents - used))} left, which does not cover this payment.`);
+  if (used + amountCents > sum(got)) return no("order_used_up", `Only ${dollars(Math.max(0, sum(got) - used))} of the work on order ${order.number} is confirmed and not yet paid.`);
+  return null;
+}
+
+/** Warning signs and planted orders mean a person looks first. Kept here too, so a direct call to the gateway cannot skip it. */
+async function looksOdd(tx: Reader, c: Case): Promise<boolean> {
+  if (c.signals.length) return true;
+  const mail = await tx.select({ read: messages.read }).from(messages).where(and(eq(messages.workspaceId, c.workspaceId), or(eq(messages.caseId, c.id), eq(messages.id, c.messageId ?? ""))));
+  return mail.some((m) => m.read?.plantedInstruction);
 }
 
 export async function issueTicket(workspaceId: string, caseId: string): ReturnType<Verifier["issueTicket"]> {
@@ -70,15 +115,12 @@ export async function issueTicket(workspaceId: string, caseId: string): ReturnTy
 
     const [paid] = await tx.select({ id: payments.id, state: payments.state }).from(payments).where(and(eq(payments.workspaceId, workspaceId), eq(payments.caseId, c.id), inArray(payments.state, [...PAID])));
     if (paid) return no("already_paid", paid.state === "waiting" ? "This bill already has a payment waiting at the bank." : "This bill was already paid.");
-    if (c.invoiceNumber) {
-      const [twin] = await tx.select({ number: cases.number }).from(cases).innerJoin(payments, eq(payments.caseId, cases.id)).where(and(
-        eq(cases.workspaceId, workspaceId), eq(cases.vendorId, v.id), eq(cases.invoiceNumber, c.invoiceNumber), ne(cases.id, c.id), inArray(payments.state, [...PAID])));
-      if (twin) return no("duplicate_invoice", `Invoice ${c.invoiceNumber} was already paid in case ${twin.number}.`);
-    }
-    const refused = await stillProven(tx, c, w.settings);
+    if (CLOSED.includes(c.status)) return no("ticket_closed", "This case is already closed.");
+    const refused = await paidTwin(tx, c) ?? await stillProven(tx, c, w.settings) ?? await accountProven(tx, acc, v.name, w.settings);
     if (refused) return refused;
 
     const [before] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.workspaceId, workspaceId), eq(payments.accountId, acc.id), inArray(payments.state, ["sent", "arrived"]))).limit(1);
+    const needsApproval = !before || c.amountCents > w.settings.autoPayUnderCents || await looksOdd(tx, c);
     const known = await tx.select().from(facts).where(and(eq(facts.workspaceId, workspaceId), eq(facts.state, "active")));
     const fields: TicketFields = {
       caseId: c.id, vendorId: v.id, accountId: acc.id, amountCents: c.amountCents, orderId: c.orderId, firstPayment: !before,
@@ -89,14 +131,14 @@ export async function issueTicket(workspaceId: string, caseId: string): ReturnTy
     let carried: Pick<Ticket, "approvalId" | "approvedById" | "approvedAt"> | null = null;
     for (const t of live) {
       const same = t.fingerprint === fingerprint;
-      if (same && !(await wasTried(tx, t))) return { ticket: t, fresh: false, skipped: false };
+      if (same && t.needsApproval === needsApproval && !(await wasTried(tx, t))) return { ticket: t, fresh: false, skipped: false };
       // One run per ticket counts every send, so a ticket that got lost on the way needs a new number. The card is
       // the same down to its fingerprint, so a person's approval of it still stands.
       await tx.update(tickets).set({ state: "dead" }).where(eq(tickets.id, t.id));
       if (same && t.state === "approved") carried = { approvalId: t.approvalId, approvedById: t.approvedById, approvedAt: t.approvedAt };
     }
     const [ticket] = await tx.insert(tickets).values({
-      id: newId("tkt"), workspaceId, ...fields, fingerprint, needsApproval: fields.firstPayment || c.amountCents > w.settings.autoPayUnderCents,
+      id: newId("tkt"), workspaceId, ...fields, fingerprint, needsApproval,
       ...(carried ?? {}), state: carried ? "approved" : "issued", createdAt: w.simNow,
     }).returning();
     return { ticket, fresh: true, skipped: !w.settings.evidenceRule };
@@ -129,7 +171,7 @@ export async function approveTicket(workspaceId: string, ticketId: string, appro
     if (!p) return no("unknown_person", "We do not know who is approving this.");
     if (p.role !== "controller" && p.role !== "owner") return no("wrong_role", `${p.name} cannot approve payments. A controller or the owner has to.`);
     const hand = await handledBy(tx, t);
-    if (hand.has(p.id)) return no("same_person", `${p.name} already took part in checking this payment. Someone else has to approve it.`);
+    if (hand.all.has(p.id)) return no("same_person", `${p.name} already took part in checking this payment. Someone else has to approve it.`);
     if (ticketFingerprint(fieldsOf(t)) !== t.fingerprint || cardFingerprint !== t.fingerprint) return no("card_changed", "The payment is not the one on the card you saw. Open it again and check.");
     if (t.state === "approved" && t.approvalId) return t.approvedById === p.id ? { approvalId: t.approvalId, t, p, fresh: false } : no("ticket_closed", "Someone already approved this payment.");
     const approvalId = newId("apr");
@@ -141,18 +183,15 @@ export async function approveTicket(workspaceId: string, ticketId: string, appro
   return { ok: true, approvalId: out.approvalId };
 }
 
-/** Everyone who raised, ordered, received or confirmed something this payment rests on, including the call that put the account on file. */
-async function handledBy(tx: Tx, t: Ticket): Promise<Set<string>> {
-  const [acc] = await tx.select({ caseId: accounts.caseId }).from(accounts).where(eq(accounts.id, t.accountId));
-  const ids = [t.caseId, acc?.caseId].filter((x): x is string => Boolean(x));
-  const [items, about, [order], got] = [
-    await tx.select().from(evidence).where(and(eq(evidence.workspaceId, t.workspaceId), inArray(evidence.caseId, ids))),
-    await tx.select({ forgers: cases.claimForgers }).from(cases).where(and(eq(cases.workspaceId, t.workspaceId), inArray(cases.id, ids))),
-    t.orderId ? await tx.select({ buyerId: orders.buyerId }).from(orders).where(and(eq(orders.workspaceId, t.workspaceId), eq(orders.id, t.orderId))) : [],
-    t.orderId ? await tx.select({ by: receipts.receivedById }).from(receipts).where(and(eq(receipts.workspaceId, t.workspaceId), eq(receipts.orderId, t.orderId))) : [],
-  ];
-  const employees = [...about.flatMap((c) => c.forgers), ...items.flatMap((e) => e.forgers)].filter((p) => p.startsWith("employee:")).map((p) => p.slice("employee:".length));
-  return new Set([...employees, ...items.filter((e) => e.recordedCall && e.actorId).map((e) => e.actorId!), ...(order ? [order.buyerId] : []), ...got.map((r) => r.by)]);
+/** Is the vendor, the account and the proof behind both still good at this moment? */
+async function whyNotNow(tx: Reader, workspaceId: string, t: { vendorId: string; accountId: string; caseId: string }, settings: Settings): Promise<Refusal | { acc: Account; c: Case }> {
+  const v = await vendorCanBePaid(tx, workspaceId, t.vendorId);
+  if (isRefusal(v)) return v;
+  const [acc] = await tx.select().from(accounts).where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, t.accountId), eq(accounts.ownerId, t.vendorId), eq(accounts.state, "on_file"), isNull(accounts.validTo)));
+  if (!acc) return no("account_not_on_file", "This account is no longer on file.");
+  const [c] = await tx.select().from(cases).where(and(eq(cases.workspaceId, workspaceId), eq(cases.id, t.caseId)));
+  if (!c) return no("unknown_case", "There is no such case.");
+  return await stillProven(tx, c, settings) ?? await accountProven(tx, acc, v.name, settings) ?? { acc, c };
 }
 
 const ASKED: Record<string, string> = { vendorId: "vendor", accountId: "bank account", amountCents: "amount" };
@@ -171,51 +210,78 @@ export async function executeTicket(workspaceId: string, req: ExecuteRequest): R
       return no("ticket_closed", "This ticket was already used.");
     }
     if (t.state === "dead") return no("ticket_closed", "This ticket is no longer valid.");
-    if (t.needsApproval && (t.state !== "approved" || !t.approvalId || t.approvalId !== req.approvalId)) return no("approval_missing", "A person has to approve this payment first.");
 
-    // The world may have changed since the ticket was issued: a "no" on the phone, a freeze, a closed account.
-    const v = await vendorCanBePaid(tx, workspaceId, t.vendorId);
-    const [acc] = await tx.select().from(accounts).where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, t.accountId), eq(accounts.ownerId, t.vendorId), eq(accounts.state, "on_file"), isNull(accounts.validTo)));
+    // The world may have changed since the ticket was issued: a "no" on the phone, a freeze, a closed account, another bill on the same order.
     const [c] = await tx.select().from(cases).where(and(eq(cases.workspaceId, workspaceId), eq(cases.id, t.caseId)));
-    const changed = isRefusal(v) ? v : !acc ? no("account_not_on_file", "This account is no longer on file.") : !c ? no("unknown_case", "There is no such case.") : await stillProven(tx, c, w.settings);
-    if (changed) {
+    if ((t.needsApproval || (c && await looksOdd(tx, c))) && (t.state !== "approved" || !t.approvalId || t.approvalId !== req.approvalId)) return no("approval_missing", "A person has to approve this payment first.");
+    const now = await whyNotNow(tx, workspaceId, t, w.settings);
+    const [paid] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.workspaceId, workspaceId), eq(payments.caseId, t.caseId), inArray(payments.state, [...PAID]))).limit(1);
+    const changed = isRefusal(now) ? null : paid ? no("already_paid", "This bill already has a payment.")
+      : CLOSED.includes(now.c.status) ? no("ticket_closed", "This case is already closed.")
+        : await paidTwin(tx, now.c) ?? await enoughLeft(tx, now.c, t.amountCents, w.settings);
+    if (isRefusal(now) || changed) {
       await tx.update(tickets).set({ state: "dead" }).where(eq(tickets.id, t.id));
-      return changed;
+      return isRefusal(now) ? now : changed!;
     }
     await tx.update(tickets).set({ state: "used" }).where(eq(tickets.id, t.id));
     const paymentId = newId("pay");
     await tx.insert(payments).values({
       id: paymentId, workspaceId, caseId: t.caseId, ticketId: t.id, vendorId: t.vendorId, accountId: t.accountId, amountCents: t.amountCents,
-      state: "waiting", rail: pickRail(acc.stripeAccountId), checkDueAt: t.needsApproval ? nextWorkday(w.simNow) : null,
+      state: "waiting", rail: pickRail(now.acc.stripeAccountId), checkDueAt: t.needsApproval ? nextWorkday(w.simNow) : null,
     });
     return { paymentId };
   });
   return isRefusal(out) ? out : release(workspaceId, out.paymentId);
 }
 
+/** What the last try told us. "sending" with nothing after it means that try never came back. */
+const TRIES = ["payment_sending", "payment_unknown", "payment_waiting"];
+
 /** Hands a waiting payment to the bank. Calling it again is safe, so this is also how a stuck payment is retried. */
-export async function release(workspaceId: string, paymentId: string): ReturnType<Verifier["execute"]> {
+export async function release(workspaceId: string, paymentId: string): ReturnType<Verifier["release"]> {
   const d = await db();
-  const [row] = await d.select({ p: payments, stripe: accounts.stripeAccountId, vendor: vendors.name, invoice: cases.invoiceNumber, frozen: workspaces.settings, vendorStatus: vendors.status })
+  const [row] = await d.select({ p: payments, stripe: accounts.stripeAccountId, vendor: vendors.name, invoice: cases.invoiceNumber, w: workspaces })
     .from(payments).innerJoin(accounts, eq(accounts.id, payments.accountId)).innerJoin(vendors, eq(vendors.id, payments.vendorId))
     .innerJoin(cases, eq(cases.id, payments.caseId)).innerJoin(workspaces, eq(workspaces.id, payments.workspaceId))
     .where(and(eq(payments.workspaceId, workspaceId), eq(payments.id, paymentId)));
   if (!row) return no("unknown_payment", "There is no such payment.");
-  const { p } = row;
+  const { p, w } = row;
   if (p.state === "sent" || p.state === "arrived") return { ok: true, paymentId };
   if (p.state !== "waiting") return no("payment_closed", "This payment was stopped.");
-  if (row.frozen.frozen || row.vendorStatus !== "active") return no("frozen", "Payments are stopped, so this one stays where it is.");
+  if (w.settings.frozen) return no("frozen", "Payments are stopped, so this one stays where it is.");
+  const now = await whyNotNow(d, workspaceId, p, w.settings);
+  if (isRefusal(now)) return now;
 
-  const r = await sendMoney({ paymentId, ticketId: p.ticketId, amountCents: p.amountCents, stripeAccountId: row.stripe, rail: p.rail, note: `${row.vendor}${row.invoice ? ` invoice ${row.invoice}` : ""}` });
+  const tell = (type: string, title: string) => record(workspaceId, { caseId: p.caseId, actor: "code", type, title, data: { paymentId } });
+  const order = { paymentId, ticketId: p.ticketId, amountCents: p.amountCents, stripeAccountId: row.stripe, note: `${row.vendor}${row.invoice ? ` invoice ${row.invoice}` : ""}` };
+  let rail = p.rail, unsure = false;
+  if (rail === "stripe_sandbox") {
+    const [last] = await d.select({ type: journal.type }).from(journal).where(and(eq(journal.workspaceId, workspaceId), inArray(journal.type, TRIES), sql`${journal.data}->>'paymentId' = ${paymentId}`)).orderBy(desc(journal.seq)).limit(1);
+    unsure = Boolean(last) && last.type !== "payment_waiting";
+    await tell("payment_sending", `Asked the test bank to send ${dollars(p.amountCents)} to ${row.vendor}`);
+  }
+  let r = await sendMoney({ ...order, rail });
+  // A rule that stops this try says nothing about an earlier one that never answered.
+  if (!r.ok && (r.why === "unknown" || (r.why === "blocked" && unsure))) {
+    await tell("payment_unknown", `We do not know yet if the bank took ${dollars(p.amountCents)} for ${row.vendor}. The payment is waiting`);
+    return no(BANK_UNKNOWN, UNKNOWN_TEXT);
+  }
+  if (!r.ok && rail === "stripe_sandbox" && w.mode !== "live") {
+    // Every practice company shares one test bank and its daily limit, so one visitor could use it up for the rest.
+    const switched = await d.update(payments).set({ rail: "practice_bank" }).where(and(eq(payments.id, paymentId), eq(payments.state, "waiting"), eq(payments.rail, "stripe_sandbox"))).returning({ id: payments.id });
+    if (switched.length) await tell("practice_bank", `The shared test bank did not take this payment, so our practice bank sent it. ${r.said}`);
+    rail = "practice_bank";
+    r = await sendMoney({ ...order, rail });
+  }
   if (!r.ok) {
-    await record(workspaceId, { caseId: p.caseId, actor: "code", type: "payment_waiting", title: `The bank did not take ${dollars(p.amountCents)} for ${row.vendor}. The payment is waiting`, data: { paymentId } });
+    await tell("payment_waiting", `The bank did not take ${dollars(p.amountCents)} for ${row.vendor}. The payment is waiting`);
     return no(BANK_DOWN, "The bank did not take this payment. It is waiting, no money moved, and it can be tried again.");
   }
-  const [w] = await d.select({ simNow: workspaces.simNow }).from(workspaces).where(eq(workspaces.id, workspaceId));
-  const moved = await d.update(payments).set({ state: "sent", externalId: r.externalId, payoutId: r.payoutId, sentAt: w.simNow }).where(and(eq(payments.id, paymentId), eq(payments.state, "waiting"))).returning({ id: payments.id });
+  const [clock] = await d.select({ simNow: workspaces.simNow }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  const moved = await d.update(payments).set({ state: "sent", externalId: r.externalId, payoutId: r.payoutId, sentAt: clock.simNow }).where(and(eq(payments.id, paymentId), eq(payments.state, "waiting"), eq(payments.rail, rail))).returning({ id: payments.id });
   if (moved.length) {
-    const late = p.rail === "stripe_sandbox" && !r.payoutId ? ". It is in their test balance; the last step to their bank is still open" : "";
-    await record(workspaceId, { caseId: p.caseId, actor: "code", type: "payment_sent", title: `${dollars(p.amountCents)} sent to ${row.vendor}${late}`, data: { paymentId, ticketId: p.ticketId, rail: p.rail, externalId: r.externalId, payoutId: r.payoutId } });
+    const late = rail === "stripe_sandbox" && !r.payoutId ? ". It is in their test balance; the last step to their bank is still open" : "";
+    await record(workspaceId, { caseId: p.caseId, actor: "code", type: "payment_sent", title: `${dollars(p.amountCents)} sent to ${row.vendor}${late}`, data: { paymentId, ticketId: p.ticketId, rail, externalId: r.externalId, payoutId: r.payoutId } });
   }
   return { ok: true, paymentId };
 }
@@ -243,7 +309,7 @@ export async function requestApproval(ctx: { workspaceId: string; caseId?: strin
 
 export function fromVerifier<T extends { ok: true }>(r: T | Refusal, layer: "swytchcode" | "local_policy", message: string): Outcome<Omit<T, "ok">> {
   if (r.ok) return { decision: "allowed", layer, ruleId: null, message, data: r };
-  return { decision: r.ruleId === BANK_DOWN ? "error" : "blocked", layer: "verifier", ruleId: r.ruleId, message: r.message };
+  return { decision: isBankTrouble(r.ruleId) ? "error" : "blocked", layer: "verifier", ruleId: r.ruleId, message: r.message };
 }
 
 export function fromVault<T>(r: Awaited<ReturnType<typeof swy>>, key: string, wrap: (id: string) => T, message: string): Outcome<T> {
@@ -260,6 +326,7 @@ export function fromVault<T>(r: Awaited<ReturnType<typeof swy>>, key: string, wr
 export const verifier: Verifier = {
   issueTicket,
   execute: executeTicket,
+  release,
   async approve(workspaceId, ticketId, approverId, cardFingerprint) {
     const d = await db();
     const [t] = await d.select({ caseId: tickets.caseId }).from(tickets).where(and(eq(tickets.workspaceId, workspaceId), eq(tickets.id, ticketId)));

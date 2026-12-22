@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max, notInArray } from "drizzle-orm";
 import type { CaseStatus, Claim, Contact, Evidence, Fact } from "@/core/types";
 import { db } from "@/db/client";
 import { accounts, cases, contacts, evidence, facts, journal, messages, people, tickets, vendors, workspaces } from "@/db/schema";
 import { newId } from "@/server/ids";
 import { record } from "@/server/journal";
+import { phoneText } from "@/server/seed/company";
 
 export type CaseRow = typeof cases.$inferSelect;
 export type AccountRow = typeof accounts.$inferSelect;
@@ -16,6 +17,11 @@ export const CLOSED: CaseStatus[] = ["paid", "done", "rejected", "recovering"];
 export const isOpen = (c: { status: CaseStatus }) => !CLOSED.includes(c.status);
 export const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 export const digits = (s: string) => s.replace(/\D/g, "");
+
+export const contactText = (c: Pick<Contact, "channel" | "value">) => (c.channel === "phone" ? phoneText(c.value) : c.value);
+/** Every contact a change would add stands in the fact itself, so a yes covers exactly those and no other. */
+export const contactKey = (ownerId: string, ids: string[]) => `${ownerId}.contact=${ids.join(",") || "unknown"}`;
+export const namedContacts = (c: { factKey: string }) => c.factKey.slice(c.factKey.indexOf("=") + 1).split(",");
 
 export async function workspace(ws: string): Promise<WorkspaceRow> {
   const [w] = await (await db()).select().from(workspaces).where(eq(workspaces.id, ws));
@@ -80,8 +86,15 @@ export async function load(ws: string, caseId: string) {
 }
 export type Loaded = Awaited<ReturnType<typeof load>>;
 
-export async function updateCase(ws: string, caseId: string, set: Partial<typeof cases.$inferInsert>): Promise<void> {
-  await (await db()).update(cases).set({ ...set, updatedAt: await now(ws) }).where(and(eq(cases.workspaceId, ws), eq(cases.id, caseId)));
+/**
+ * A finished case stays finished: a slower second run may not write over it. `replaces` names the finished states a caller
+ * really means to move on from. False when nothing was written.
+ */
+export async function updateCase(ws: string, caseId: string, set: Partial<typeof cases.$inferInsert>, replaces: CaseStatus[] = []): Promise<boolean> {
+  const keep = CLOSED.filter((s) => !replaces.includes(s));
+  const rows = await (await db()).update(cases).set({ ...set, updatedAt: await now(ws) })
+    .where(and(eq(cases.workspaceId, ws), eq(cases.id, caseId), keep.length ? notInArray(cases.status, keep) : undefined)).returning({ id: cases.id });
+  return rows.length > 0;
 }
 
 export async function createCase(ws: string, c: Omit<typeof cases.$inferInsert, "id" | "workspaceId" | "number" | "status" | "signals" | "openedAt" | "updatedAt"> & { id?: string }): Promise<string> {

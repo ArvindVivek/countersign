@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { z } from "zod";
-import { BANK_DOWN } from "./verifier";
+import { isBankTrouble } from "./verifier";
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 /** Hashing first gives both sides the same length, so the comparison takes the same time for every wrong key. */
@@ -19,7 +19,7 @@ export function vaultRoute<S extends z.ZodType, A extends Answer>(schema: S, run
     try {
       const a = await run(body.data);
       if (a.ok) return Response.json(reply(a as Extract<A, { ok: true }>));
-      return Response.json({ rule_id: a.ruleId, message: a.message }, { status: a.ruleId === BANK_DOWN ? 502 : 422 });
+      return Response.json({ rule_id: a.ruleId, message: a.message }, { status: isBankTrouble(a.ruleId) ? 502 : 422 });
     } catch (e) {
       console.error("[vault]", e);
       return Response.json({ message: "Something went wrong on our side." }, { status: 500 });
