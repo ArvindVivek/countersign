@@ -31,7 +31,8 @@ export async function sendAlert(workspaceId: string, gateEventId: string, kind: 
   const [event] = await d.select().from(gateEvents).where(and(eq(gateEvents.workspaceId, workspaceId), eq(gateEvents.id, gateEventId)));
   if (!event) throw new Error("Unknown gate event");
   const mail = await write(event, kind);
-  const sent = await deliver(workspaceId, mail);
+  // Every visitor shares one real mailbox and its hourly limit, so practice attacks are only shown in the app.
+  const sent = event.attack ? await toOutbox(workspaceId) : await deliver(workspaceId, mail);
   const id = newId("alt");
   await d.insert(alerts).values({ id, workspaceId, gateEventId, caseId: event.caseId, ...mail, ...sent, at: event.at });
   if (sent.state === "failed")
@@ -51,13 +52,15 @@ export async function alarmWorks(workspaceId: string): Promise<boolean> {
   return true;
 }
 
+async function toOutbox(workspaceId: string): Promise<{ state: AlertState; toAddr: string; externalId: string | null }> {
+  const d = await db();
+  const [boss] = await d.select({ email: people.email }).from(people).where(and(eq(people.workspaceId, workspaceId), inArray(people.role, ["controller", "owner"]))).orderBy(people.role).limit(1);
+  return { state: "outbox", toAddr: boss?.email ?? "the controller", externalId: null };
+}
+
 async function deliver(workspaceId: string, mail: { subject: string; body: string }): Promise<{ state: AlertState; toAddr: string; externalId: string | null }> {
   const to = ownAddress();
-  if (process.env.GATEWAY !== "swytchcode" || !to) {
-    const d = await db();
-    const [boss] = await d.select({ email: people.email }).from(people).where(and(eq(people.workspaceId, workspaceId), inArray(people.role, ["controller", "owner"]))).orderBy(people.role).limit(1);
-    return { state: "outbox", toAddr: boss?.email ?? "the controller", externalId: null };
-  }
+  if (process.env.GATEWAY !== "swytchcode" || !to) return toOutbox(workspaceId);
   const failed = { state: "failed" as const, toAddr: to, externalId: null };
   if (!(await ownMailbox("vault"))) return failed;
   // The subject must not look like mail for the inbox reader, and the header lets the reader skip it either way.

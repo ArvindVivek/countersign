@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { runPolicyTests } from "@/core/policy";
 import type { Db } from "@/db/client";
-import { accounts, alerts, payments, tickets, workspaces } from "@/db/schema";
+import { accounts, alerts, journal, payments, tickets, workspaces } from "@/db/schema";
 import { POST } from "@/app/api/vault/ticket/route";
 import { openLab, type Lab } from "@/server/attacks/lab";
 import { parse, pullInbox } from "./inbound";
@@ -58,17 +58,47 @@ describe("the Swytchcode gateway", () => {
     expect(payout).toMatchObject({ project: "vault", input: { headers: { "Stripe-Account": "acct_test" } } });
     expect(world.calls.filter((c) => c.tool.startsWith("stripe.")).every((c) => c.input.headers?.["Idempotency-Key"])).toBe(true);
   });
-  it("keeps the payment waiting when the bank refuses, and a retry finishes it", async () => {
+  it("keeps a live company's payment waiting when the bank refuses, and a retry finishes it", async () => {
     await onStripe();
+    await d.update(workspaces).set({ mode: "live" }).where(eq(workspaces.id, lab.id));
     const bill = await lab.bill(), gw = gateway();
     const t = (await gw.createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
     world.stripeFails = true;
     expect(await gw.execute(ctx(), args(t, bill.amountCents))).toMatchObject({ decision: "error", layer: "verifier", ruleId: "bank_unavailable" });
     const [p] = await d.select().from(payments).where(eq(payments.ticketId, t));
-    expect(p.state).toBe("waiting");
+    expect(p).toMatchObject({ state: "waiting", rail: "stripe_sandbox" });
     world.stripeFails = false; world.payoutFails = true;
     expect(await release(lab.id, p.id)).toEqual({ ok: true, paymentId: p.id });
     expect((await d.select().from(payments).where(eq(payments.id, p.id)))[0]).toMatchObject({ state: "sent", payoutId: null });
+  });
+  it("moves a practice company to the practice bank when the shared test bank says no, and says why", async () => {
+    await onStripe();
+    const bill = await lab.bill();
+    const t = (await gateway().createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
+    world.stripeFails = true;
+    expect(await gateway().execute(ctx(), args(t, bill.amountCents))).toMatchObject({ decision: "allowed" });
+    expect((await d.select().from(payments).where(eq(payments.ticketId, t)))[0]).toMatchObject({ state: "sent", rail: "practice_bank" });
+    const book = await d.select().from(journal).where(eq(journal.caseId, bill.caseId));
+    expect(book.find((j) => j.type === "practice_bank")?.title).toContain("our practice bank sent it");
+  });
+  it.each(["silent", "busy"] as const)("says it does not know when the bank gives no clear answer (%s), and tries again with the same key", async (how) => {
+    await onStripe();
+    const bill = await lab.bill();
+    const t = (await gateway().createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
+    world.stripeLost = how;
+    const r = await gateway().execute(ctx(), args(t, bill.amountCents));
+    expect(r).toMatchObject({ decision: "error", ruleId: "bank_unknown" });
+    expect(r.message).toContain("We do not know yet if the bank took this payment");
+    const mine = async () => (await d.select().from(payments).where(eq(payments.ticketId, t)))[0];
+    expect(await mine()).toMatchObject({ state: "waiting", rail: "stripe_sandbox" });
+    // A limit that stops the second try says nothing about the first one, so this must not switch banks.
+    world.stripeLost = null; world.stripeCapped = true;
+    expect(await release(lab.id, (await mine()).id)).toMatchObject({ ok: false, ruleId: "bank_unknown" });
+    expect(await mine()).toMatchObject({ state: "waiting", rail: "stripe_sandbox" });
+    world.stripeCapped = false;
+    expect(await release(lab.id, (await mine()).id)).toMatchObject({ ok: true });
+    expect(await mine()).toMatchObject({ state: "sent", rail: "stripe_sandbox", externalId: "tr_test" });
+    expect(new Set(world.calls.filter((c) => c.tool === "stripe.transfer.create").map((c) => c.input.headers!["Idempotency-Key"])).size).toBe(1);
   });
   it("sends nothing when Swytchcode is down", async () => {
     const bill = await lab.bill();
@@ -121,6 +151,11 @@ describe("alerts", () => {
     expect(await verifier.issueTicket(lab.id, bill.caseId)).toMatchObject({ ok: true });
     expect((await failed())[0].state).toBe("sent");
   });
+  it("keeps alerts from a practice attack in the app, so they cannot use up the shared mailbox", async () => {
+    await gateway().execute({ ...ctx(), attack: "made_up_ticket" }, args("tkt_no", 1_000));
+    expect((await failed()).map((a) => a.state)).toEqual(["outbox"]);
+    expect(world.calls.some((c) => c.tool.startsWith("gmail."))).toBe(false);
+  });
   it("sends no mail when another mailbox is connected", async () => {
     world.mailbox = "someone.else@example.com";
     await bad(1);
@@ -155,7 +190,28 @@ describe("inbox", () => {
   const b64 = (s: string) => Buffer.from(s).toString("base64url");
   const mail = (id: string, subject: string, extra: { name: string; value: string }[] = []) => ({ id, payload: { mimeType: "multipart/mixed", headers: [{ name: "From", value: '"Dana Reyes" <Dana@Harbor.example>' }, { name: "Subject", value: subject }, ...extra], parts: [{ mimeType: "text/plain", body: { data: b64("Hello there") } }, { mimeType: "text/plain", filename: "bill.txt", body: { data: b64("Total 5") } }, { mimeType: "application/pdf", filename: "bill.pdf", body: {} }] } });
   it("reads a message into the shape the engine takes", () => {
-    expect(parse(mail("g1", "Countersign: Invoice 7"))).toEqual({ channel: "email", gmailId: "g1", fromAddr: "dana@harbor.example", fromName: "Dana Reyes", subject: "Invoice 7", body: "Hello there", attachments: [{ name: "bill.txt", text: "Total 5" }, { name: "bill.pdf", text: "" }] });
+    expect(parse(mail("g1", "Countersign: Invoice 7"))).toEqual({ channel: "email", gmailId: "g1", senderVerified: false, fromAddr: "dana@harbor.example", fromName: "Dana Reyes", subject: "Invoice 7", body: "Hello there", attachments: [{ name: "bill.txt", text: "Total 5" }, { name: "bill.pdf", text: "" }] });
+  });
+  const pass = "mx.google.com;\r\n dkim=pass header.i=@harbor.example header.s=s1;\r\n spf=pass (google.com: domain of dana@harbor.example designates 192.0.2.1 as permitted sender) smtp.mailfrom=dana@harbor.example;\r\n dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=harbor.example";
+  const verified = (...values: string[]) => parse(mail("g1", "Countersign: Hi", values.map((value) => ({ name: "Authentication-Results", value })))).senderVerified;
+  it("trusts the sending address only on Gmail's own word", () => {
+    expect(verified(pass)).toBe(true);
+    expect(verified(pass, "other.example; dmarc=fail header.from=harbor.example")).toBe(true);
+  });
+  it.each([
+    ["no result at all", []],
+    ["a failed check", [pass.replace("dmarc=pass", "dmarc=fail")]],
+    ["no DMARC result", [pass.slice(0, pass.indexOf(";\r\n dmarc"))]],
+    ["another domain passed", [pass.replace("header.from=harbor.example", "header.from=evil.example")]],
+    ["a longer domain that starts the same", [pass.replace("header.from=harbor.example", "header.from=harbor.example.evil.example")]],
+    ["another server's word", [pass.replace("mx.google.com", "mx.evil.example")]],
+    ["a header the sender added below Gmail's", ["mx.google.com; dmarc=fail header.from=harbor.example", pass]],
+    ["a pass typed into the mail address", ['mx.google.com; spf=pass smtp.mailfrom="a; dmarc=pass header.from=harbor.example"@evil.example']],
+    ["a pass that breaks out of a comment", ['mx.google.com; spf=pass (domain of "x) ; dmarc=pass header.from=harbor.example; (y"@evil.example ok) smtp.mailfrom=evil.example']],
+    ["two results", [`${pass}; dmarc=fail header.from=harbor.example`]],
+  ])("does not trust %s", (_, values) => { expect(verified(...values)).toBe(false); });
+  it("does not trust a message with two From lines", () => {
+    expect(parse(mail("g1", "Countersign: Hi", [{ name: "Authentication-Results", value: pass }, { name: "From", value: "x@evil.example" }])).senderVerified).toBe(false);
   });
   it("takes new mail with the prefix once, and leaves alerts and other mail alone", async () => {
     const box = { a: mail("a", "Countersign: One"), b: mail("b", "About Countersign"), c: mail("c", "Countersign: alarm", [{ name: "X-Countersign-Alert", value: "1" }]) };
