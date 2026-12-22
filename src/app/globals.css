@@ -38,6 +38,11 @@
   --c-portal-soft: #f0f4e0;
   --c-employee: #a4466a;
   --c-employee-soft: #f9eaf0;
+  /* The four AI agents. Each keeps its color everywhere. */
+  --c-reader: #0f7391;
+  --c-investigator: #6d4ac4;
+  --c-planner: #a53a97;
+  --c-reporter: #4a5bc0;
   /* Glass: what shows through, the lit top edge, and the shade under it. */
   --c-glass: rgb(255 255 255 / 0.72);
   --c-sheen: rgb(255 255 255 / 0.9);
@@ -83,6 +88,10 @@
   --c-portal-soft: #212512;
   --c-employee: #e58bab;
   --c-employee-soft: #2e1a23;
+  --c-reader: #5fcdf2;
+  --c-investigator: #b69cff;
+  --c-planner: #f08fe4;
+  --c-reporter: #96a4ff;
   --c-glass: rgb(22 25 31 / 0.62);
   --c-sheen: rgb(255 255 255 / 0.07);
   --c-card-top: #15181d;
@@ -130,6 +139,10 @@
   --color-portal-soft: var(--c-portal-soft);
   --color-employee: var(--c-employee);
   --color-employee-soft: var(--c-employee-soft);
+  --color-reader: var(--c-reader);
+  --color-investigator: var(--c-investigator);
+  --color-planner: var(--c-planner);
+  --color-reporter: var(--c-reporter);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -161,12 +174,23 @@
   --animate-sheet: sheet 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
   --animate-spin: spin 0.8s linear infinite;
   --animate-pulse: pulse 1.6s ease-in-out infinite;
+  --animate-ring: ring 1.5s ease-out infinite;
+  --animate-orbit: spin 3.2s linear infinite;
+  --animate-shake: shake 420ms ease-in-out;
+  --animate-wave: wave 900ms ease-in-out infinite;
+  --animate-scan: scan 2.2s ease-in-out infinite;
+  --animate-drift: drift 7s ease-in-out infinite;
 
   @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes sheet { from { transform: translateX(-100%); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { opacity: 0.5; } }
+  @keyframes ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
+  @keyframes shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+  @keyframes wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+  @keyframes scan { 0% { top: 0; opacity: 0; } 12%, 88% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @keyframes drift { 50% { transform: translateY(-7px); } }
 }
 
 @layer base {
