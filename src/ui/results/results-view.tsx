@@ -37,7 +37,7 @@ export function ResultsView({ data }: { data: BenchView }) {
           ))}
         </div>
       </div>
-      <Section title="By scheme" note="How many frauds of each type were paid. The held-out ones were never seen while we built this." className="mt-6">
+      <Section title="By scheme" note="How many frauds of each type were paid. The held-out ones were kept out of the Reader's training emails." className="mt-6">
         <div className="@container">
           {/* On a phone each scheme takes its own line above its three numbers. */}
           <table className="w-full text-left @max-[519px]:block @max-[519px]:[&_tr]:grid @max-[519px]:[&_tr]:grid-cols-3 @max-[519px]:[&>*]:block">
