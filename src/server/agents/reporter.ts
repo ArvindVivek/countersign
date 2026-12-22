@@ -29,7 +29,7 @@ const ASKED: Record<RequestKind, (i: ReportInput) => string> = {
 const standing = (i: ReportInput): string | undefined => ({
   needs_approval: "A person needs to approve the payment.", ready: "It is ready to pay.",
   paid: `It was paid to the account on file${i.accountOnFile ? ` ending ${i.accountOnFile}` : ""}.`,
-  done: "Nothing more is needed.", rejected: "It was rejected, and no money moved.",
+  done: "Nothing more is needed.", rejected: i.kind === "bill" ? "It was rejected, and no money moved." : "It was rejected, and nothing on file changed.",
   recovering: "The money never arrived, so payments are frozen and the recall request is ready.",
 } as Partial<Record<CaseStatus, string>>)[i.status];
 
