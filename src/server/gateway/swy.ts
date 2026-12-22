@@ -54,10 +54,10 @@ const copies = new Set<string>();
  */
 export function projectDir(p: SwyProject, root = process.cwd()): string {
   const source = path.join(root, "swytchcode", p), copy = path.join(STATE, `${p}-${process.pid}`);
-  if (copies.has(copy) && existsSync(rulesFile(copy))) return copy;
+  if (copies.has(source) && existsSync(rulesFile(copy))) return copy;
   if (!existsSync(rulesFile(source))) throw new Error(`The Swytchcode rules for "${p}" are missing`);
   cpSync(source, copy, { recursive: true, force: true });
-  copies.add(copy);
+  copies.add(source);
   return copy;
 }
 /** True when a rule of this project allows the tool. */
