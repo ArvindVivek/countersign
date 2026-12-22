@@ -19,11 +19,18 @@ const SHOWS: { [K in keyof ReaderOutput]?: (quote: string, value: never) => bool
   newPhone: (q: string, v: string) => digits(v).length >= 10 && digits(q).includes(digits(v).slice(-10)),
 };
 
+/** Models copy three or five digits as often as four. The quote holds the whole number, so code takes the last four from it. */
+function lastFour(v: string | null, quotes: ReaderOutput["quotes"]): string | null {
+  if (!v || /^\d{4}$/.test(v) || digits(v).length < 3) return v;
+  const found = quotes.filter((q) => q.field === "accountLast4").flatMap((q) => (q.quote.match(/\d(?:[\d -]*\d)?/g) ?? []).map(digits)).filter((n) => n.length >= 4 && n.endsWith(digits(v)));
+  return new Set(found.map((n) => n.slice(-4))).size === 1 ? found[0].slice(-4) : v;
+}
+
 /** The model's word is not enough: a value with no real quote behind it is dropped. */
 export function checkQuotes(raw: ReaderOutput, text: string): ReaderOutput {
   const page = flat(text);
   const quotes = raw.quotes.filter((q) => q.quote.trim() && page.includes(flat(q.quote)));
-  const out = { ...raw } as Record<string, unknown>;
+  const out = { ...raw, accountLast4: lastFour(raw.accountLast4, quotes) } as Record<string, unknown>;
   const kept: ReaderOutput["quotes"] = [];
   for (const [field, shows] of Object.entries(SHOWS)) {
     const value = out[field];

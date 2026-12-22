@@ -65,6 +65,12 @@ describe("the quote check", () => {
   it("drops a value with no quote", () => {
     expect(checkQuotes({ ...good, quotes: [] }, text)).toMatchObject({ amountCents: null, vendorName: null, accountLast4: null, quotes: [] });
   });
+  it("takes the last four digits from the quoted number when the model copies too few or too many", () => {
+    const long = readerUserText({ ...msg, body: "New account 55782823446 at Union Harbor Bank." });
+    const read = (v: string) => checkQuotes({ ...good, accountLast4: v, quotes: [{ field: "accountLast4", quote: "account 55782823446" }] }, long).accountLast4;
+    expect([read("446"), read("23446"), read("55782823446")]).toEqual(["3446", "3446", "3446"]);
+    expect(read("999")).toBeNull();
+  });
   it("accepts a quote that only differs in spacing", () => {
     expect(checkQuotes({ ...good, quotes: swap("amountCents", "total  due\n$48,200.00") }, text).amountCents).toBe(4820000);
   });
