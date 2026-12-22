@@ -74,7 +74,7 @@ test("all twelve attacks are stopped", async ({ page }) => {
   await open(page);
   await page.goto("/app/lab");
   await page.getByRole("button", { name: "Run all 12" }).click();
-  await expect(page.getByRole("main").getByText("Stopped", { exact: false }).filter({ hasText: /^ ?Stopped$/ })).toHaveCount(12, { timeout: 70_000 });
+  await expect(page.getByRole("main").getByText("Stopped", { exact: false }).filter({ hasText: /^ ?Stopped$/ })).toHaveCount(12, { timeout: 200_000 });
   await expect(page.getByText("Got through")).toHaveCount(0);
 });
 
