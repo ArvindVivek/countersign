@@ -24,8 +24,8 @@ export function Composer({ onSent }: { onSent?: () => void }) {
   const ready = Object.values(d).every((v) => v.trim());
   return (
     <form className="grid grid-cols-1 gap-3" action={() => {
-      let caseId: string | null | undefined;
-      act(async () => { const r = await sendMessage(d); caseId = r.caseId; return r; }, (r) => { if (!r?.ok) return; setD(EMPTY); onSent?.(); if (caseId) router.push(`/app/requests/${caseId}`); });
+      let number: number | null | undefined;
+      act(async () => { const r = await sendMessage(d); number = r.caseNumber; return r; }, (r) => { if (!r?.ok) return; setD(EMPTY); onSent?.(); if (number) router.push(`/app/requests/${number}`); });
     }}>
       <div className="flex flex-wrap items-center gap-1.5"><span className="text-ink-2">Start from</span>{STARTERS.map((s) => <Button key={s.label} size="sm" onClick={() => setD(s.draft)} className={cn(d.subject === s.draft.subject && "border-accent-ink bg-accent-soft")}>{s.label}</Button>)}</div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -11,7 +11,7 @@ import { useAct } from "@/ui/lib/use-act";
 import { useShell } from "./context";
 
 export function useStory() {
-  const { story, cases } = useShell();
+  const { story } = useShell();
   const router = useRouter();
   const [act, busy] = useAct();
   const next = story.steps[story.step] ?? null;
@@ -19,7 +19,7 @@ export function useStory() {
     const r = await advanceStory();
     if (!r) return;
     if ("ok" in r) { if (!r.ok) toast(r.message, "bad"); return; }
-    if (r.focusCaseId) router.push(`/app/requests/${cases.find((c) => c.id === r.focusCaseId)?.number ?? r.focusCaseId}`);
+    if (r.focusCaseNumber) router.push(`/app/requests/${r.focusCaseNumber}`);
   });
   return { next, advance, busy, story };
 }

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { messages, people, workspaces } from "@/db/schema";
+import { cases, messages, people, workspaces } from "@/db/schema";
 import type { ActionResult, AttackRun, NewMessage, PhoneSource, StoryView } from "@/server/contracts";
 import { searchAll, type SearchHit } from "@/server/queries";
 import { createWorkspace } from "@/server/seed";
@@ -87,8 +87,8 @@ export async function actAs(personId: string): Promise<ActionResult> {
   });
 }
 
-/** The "write your own email" box. `caseId` is null when the email asked for nothing. */
-export async function sendMessage(input: NewMessage): Promise<ActionResult & { caseId?: string | null }> {
+/** The "write your own email" box. `caseNumber` is null when the email asked for nothing. */
+export async function sendMessage(input: NewMessage): Promise<ActionResult & { caseNumber?: number | null }> {
   return run("sendMessage", async ({ ws }) => {
     const msg = newMessage.parse(input);
     const [{ n }] = await (await db()).select({ n: count() }).from(messages).where(and(eq(messages.workspaceId, ws), isNull(messages.gmailId)));
@@ -96,7 +96,8 @@ export async function sendMessage(input: NewMessage): Promise<ActionResult & { c
     if (Number(n) >= 60 + LIMITS.sendPerWorkspace) return no("This practice company has a full inbox. Reset the demo to start fresh.");
     if (!allowed(`send:${ws}`, LIMITS.sendPerMinute, 60_000)) return no("That is a lot of email. Wait a minute and try again.");
     const { caseId } = await (await engine()).ingestMessage(ws, msg);
-    return { ...yes(caseId ? "Email received. The request is open." : "Email received. It did not ask for anything, so no request was opened."), caseId };
+    const [c] = caseId ? await (await db()).select({ number: cases.number }).from(cases).where(eq(cases.id, caseId)) : [];
+    return { ...yes(caseId ? "Email received. The request is open." : "Email received. It did not ask for anything, so no request was opened."), caseNumber: c?.number ?? null };
   });
 }
 export async function runCase(caseId: string): Promise<ActionResult> {

@@ -60,7 +60,8 @@ export async function storyView(ws: string): Promise<StoryView> {
     const c = await harborCases(ws);
     focusCaseId = (step === 1 ? c.pioneer : step <= 5 ? c.changes.at(-1) ?? c.first : c.second)?.id ?? null;
   }
-  return { step, steps: STORY, focusCaseId };
+  const [focus] = focusCaseId ? await (await db()).select({ number: cases.number }).from(cases).where(eq(cases.id, focusCaseId)) : [];
+  return { step, steps: STORY, focusCaseId, focusCaseNumber: focus?.number ?? null };
 }
 
 /* ---------- running it ---------- */

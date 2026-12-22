@@ -112,7 +112,7 @@ export interface MapView {
 export interface JournalView { entries: JournalEntry[]; intact: boolean; brokenAtSeq: number | null; total: number }
 export interface PolicyView { id: string; title: string; plain: string; rule: string /* pretty JSON */; layer: "swytchcode" | "verifier"; blockedCount: number }
 export interface StoryStep { index: number; date: string; title: string; body: string; cta: string }
-export interface StoryView { step: number; steps: StoryStep[]; focusCaseId: string | null }
+export interface StoryView { step: number; steps: StoryStep[]; focusCaseId: string | null; focusCaseNumber: number | null }
 export interface AttackDef { id: string; name: string; asks: string /* sponsor's question */; tries: string; expect: string; stoppedBy: string }
 export interface AttackRun { attackId: string; passed: boolean; steps: { label: string; result: GateResult }[]; summary: string; dollarsAttempted: number; dollarsLost: number }
 /** Read from bench/results/latest.json. Null until a real run exists; the screen then says so. */
