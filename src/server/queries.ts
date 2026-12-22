@@ -72,7 +72,9 @@ async function caseRows(ws: string, where?: Where, limit = 500): Promise<CaseRow
   const phones = calling.length ? (await d.select().from(t.contacts).where(and(eq(t.contacts.workspaceId, ws), inArray(t.contacts.ownerId, calling)))).map(toContact) : [];
   const staff = new Map(staffIds.length ? (await d.select({ id: t.people.id, name: t.people.name }).from(t.people).where(and(eq(t.people.workspaceId, ws), inArray(t.people.id, staffIds)))).map((p) => [p.id, p.name]) : []);
   return rows.map(({ c, vendor, who }) => ({
-    id: c.id, number: c.number, kind: c.kind, title: c.title, vendorName: vendor ?? staff.get(c.employeeId ?? "") ?? "Unknown sender", status: c.status, ruling: c.ruling,
+    id: c.id, number: c.number, kind: c.kind, title: c.title, vendorName: vendor ?? staff.get(c.employeeId ?? "") ?? "Unknown sender", status: c.status,
+    // With the rule off nothing was checked, so a list must not call it proven.
+    ruling: c.rulingDetail?.reason.startsWith("Not checked") ? "not_proven" : c.ruling,
     amountCents: c.amountCents, signalCount: c.signals.length, assignee: who ? toPerson(who) : null, openedAt: iso(c.openedAt), updatedAt: iso(c.updatedAt),
     nextStep: nextStep(c, c.status === "needs_call" && ownerOf(c) ? trustedPhone(ownerOf(c)!, phones) : null),
   }));
@@ -499,7 +501,7 @@ export async function getShell(ws: string, actingId: string | null = null): Prom
     workspace: { id: w.id, name: w.name, mode: w.mode, simNow: iso(w.simNow), storyStep: w.storyStep, frozen: w.settings.frozen, evidenceRule: w.settings.evidenceRule },
     people: views, actingAs: views.find((p) => p.id === (actingId ?? wid(ws, "per_maya"))) ?? views[0],
     counts: { needsYou: total((s) => NEEDS_YOU.includes(s)), open: total((s) => !FINISHED.includes(s)), blocked: Number(blocked.n), watching: Number(watching.n) },
-    gateway: process.env.GATEWAY === "swytchcode" ? "swytchcode" : "local", reader: process.env.LLM_MODE === "live" ? "live" : "recorded",
+    gateway: process.env.GATEWAY === "swytchcode" ? "swytchcode" : "local", reader: process.env.LLM_MODE === "live" || process.env.LLM_MODE === "auto" ? process.env.LLM_MODE : "recorded",
   };
 }
 

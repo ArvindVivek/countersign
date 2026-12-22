@@ -81,6 +81,7 @@ function fallbackName(p: Party): string {
 
 /** The count, in words. This sentence is the product's main point. */
 export function headline(c: BenchCase, lanes: Lane[]): { lead: string; rest: string | null } {
+  if (c.ruling.reason.startsWith("Not checked")) return { lead: "Nobody asked who could have faked this.", rest: "The rule was off, so it went ahead on the sender's word." };
   const yes = c.evidence.filter((e) => e.result === "confirmed" && e.factKey === c.claim.factKey);
   const nameOf = (p: Party) => lanes.find((l) => l.key === partyKey(p))?.name ?? "one party";
   const n = yes.length;
