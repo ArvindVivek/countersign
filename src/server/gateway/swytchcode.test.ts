@@ -129,6 +129,15 @@ describe("the Swytchcode gateway", () => {
     expect(p.checkDueAt).toBeTruthy();
     expect((await d.select().from(journal).where(eq(journal.caseId, bill.caseId))).find((j) => j.type === "payment_sent")?.title).toContain("before the freeze");
   });
+  it("sends nothing from the practice bank when a freeze came in while Stripe said no", async () => {
+    await onStripe();
+    const bill = await lab.bill();
+    const t = (await gateway().createTicket(ctx(), { caseId: bill.caseId })).data!.ticketId;
+    world.stripeFails = true;
+    world.duringTransfer = async () => { await d.update(payments).set({ state: "frozen" }).where(eq(payments.ticketId, t)); };
+    await gateway().execute(ctx(), args(t, bill.amountCents));
+    expect((await d.select().from(payments).where(eq(payments.ticketId, t)))[0]).toMatchObject({ state: "frozen", externalId: null });
+  });
   it("sends nothing when Swytchcode is down", async () => {
     const bill = await lab.bill();
     world.down = true;

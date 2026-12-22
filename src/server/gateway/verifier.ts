@@ -287,7 +287,9 @@ export async function release(workspaceId: string, paymentId: string): ReturnTyp
   if (!r.ok && rail === "stripe_sandbox" && w.mode !== "live") {
     // Every practice company shares one test bank and its daily limit, so one visitor could use it up for the rest.
     const switched = await d.update(payments).set({ rail: "practice_bank" }).where(and(eq(payments.id, paymentId), eq(payments.state, "waiting"), eq(payments.rail, "stripe_sandbox"))).returning({ id: payments.id });
-    if (switched.length) await tell("practice_bank", `The shared test bank did not take this payment, so our practice bank sent it. ${r.said}`);
+    // Only a freeze can have changed it, because no other server may try this payment now. Then nothing may leave.
+    if (!switched.length) return no("payment_closed", "This payment was stopped.");
+    await tell("practice_bank", `The shared test bank did not take this payment, so our practice bank sent it. ${r.said}`);
     rail = "practice_bank";
     r = await sendMoney({ ...order, rail });
   }
