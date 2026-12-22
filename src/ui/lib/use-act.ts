@@ -1,8 +1,11 @@
 "use client";
-import { useCallback, useTransition } from "react";
+import { useCallback, useTransition, type FormEvent } from "react";
 import { toast } from "@/ui/kit/toast";
 
 type Result = { ok: boolean; message: string };
+/** For onSubmit. React empties a form after `action`, which would lose what was typed when a save is refused. */
+export const onForm = (save: (f: FormData) => void) => (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); save(new FormData(e.currentTarget)); };
+
 /** Runs a server action with a pending state and one toast for the outcome. Raw errors stay in the console. */
 export function useAct() {
   const [pending, start] = useTransition();

@@ -7,7 +7,7 @@ import { Avatar } from "@/ui/kit/bits";
 import { Button } from "@/ui/kit/button";
 import { Dialog } from "@/ui/kit/overlay";
 import { dayYear, phone } from "@/ui/lib/format";
-import { useAct } from "@/ui/lib/use-act";
+import { onForm, useAct } from "@/ui/lib/use-act";
 import { useShell } from "@/ui/shell/context";
 import { field } from "./case-actions";
 
@@ -21,7 +21,8 @@ const OUTCOMES: { id: Outcome; label: string; icon: typeof Check; tone: string }
 export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; open: boolean; onOpenChange: (v: boolean) => void }) {
   const { shell } = useShell();
   const requester = data.claim.requesterId;
-  const able = shell.people.filter((p) => p.id !== requester);
+  const foundBy = data.timeline.find((e) => e.type === "number_added")?.actor;
+  const able = shell.people.filter((p) => p.id !== requester && p.id !== foundBy);
   // The approver should stay free, so payables is the natural first choice.
   const [caller, setCaller] = useState((able.find((p) => p.role === "payables") ?? able[0])?.id ?? "");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -38,7 +39,7 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Log the call" description={`Ask ${data.row.vendorName}: did you send this request?`}>
-      <form action={(f) => { if (outcome) act(() => save(String(f.get("note") ?? "")), (r) => { if (r?.ok) onOpenChange(false); }); }} className="grid grid-cols-1 gap-4">
+      <form onSubmit={onForm((f) => { if (outcome) act(() => save(String(f.get("note") ?? "")), (r) => { if (r?.ok) onOpenChange(false); }); })} className="grid grid-cols-1 gap-4">
         <div className="rounded-lg border-2 border-ok px-4 py-3">
           <p className="text-ink-2">Call this number</p>
           <a href={`tel:${c.value}`} className="text-2xl font-semibold tracking-tight tabular-nums hover:underline">{phone(c.value)}</a>

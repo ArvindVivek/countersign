@@ -8,14 +8,16 @@ import { Avatar } from "@/ui/kit/bits";
 import { Button, buttonClass } from "@/ui/kit/button";
 import { Dialog, Tip } from "@/ui/kit/overlay";
 import { money } from "@/ui/lib/format";
-import { useAct } from "@/ui/lib/use-act";
+import { onForm, useAct } from "@/ui/lib/use-act";
 import { useShell } from "@/ui/shell/context";
+import { AddNumberDialog } from "./add-number";
 
 /** One obvious next step, and at most one quiet way out. */
 export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: () => void }) {
   const { shell } = useShell();
   const [act, busy] = useAct();
   const [rejecting, setRejecting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const { row, card, payment } = data;
   const me = shell.actingAs.id;
   const open = !["paid", "done", "rejected", "recovering"].includes(row.status);
@@ -27,6 +29,7 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
   if (!open) return null;
 
   const call = data.callContact && data.chain !== undefined && row.status !== "needs_approval" && row.kind !== "bill" && !data.evidence.some((e) => e.recordedCall && data.ruling.counted.includes(e.id));
+  const needsNumber = row.status === "needs_call" && !data.callContact;
   const approving = row.status === "needs_approval" && card;
   const callers = new Set(data.evidence.filter((e) => e.recordedCall).map((e) => e.actorId));
   const other = shell.people.find((p) => (p.role === "controller" || p.role === "owner") && !callers.has(p.id) && p.id !== me);
@@ -42,14 +45,17 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
         ) : <Button look="primary" disabled>{label}</Button>
       ) : call ? (
         <Tip text="Call the number we already trust, then record what they said" keys={["C"]}><Button look="primary" data-hotkey="c" onClick={onLogCall}><PhoneCall size={14} />Log the call</Button></Tip>
+      ) : needsNumber ? (
+        <Button look="primary" onClick={() => setAdding(true)}><PhoneCall size={14} />Add a number to call</Button>
       ) : row.status === "ready" ? (
         <Button look="primary" busy={busy} onClick={() => act(() => runCase(row.id))}>{row.kind === "bill" ? `Release ${money(row.amountCents)}` : "Apply the change"}</Button>
       ) : (
         <Button busy={busy} onClick={() => act(() => runCase(row.id))}><RefreshCw size={14} />Run the checks again</Button>
       )}
       <Button look="quiet" onClick={() => setRejecting(true)}>Reject</Button>
+      {needsNumber && <AddNumberDialog data={data} open={adding} onOpenChange={setAdding} />}
       <Dialog open={rejecting} onOpenChange={setRejecting} title="Reject this request?" description="No money moves and nothing on file changes. The reason goes in the journal." className="max-w-md">
-        <form action={(f) => act(() => reject({ caseId: row.id, note: String(f.get("note") ?? "") }), () => setRejecting(false))} className="grid grid-cols-1 gap-3">
+        <form onSubmit={onForm((f) => act(() => reject({ caseId: row.id, note: String(f.get("note") ?? "") }), () => setRejecting(false)))} className="grid grid-cols-1 gap-3">
           <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Why (optional)</span><textarea name="note" rows={3} className={field} /></label>
           <div className="flex justify-end gap-2"><Button onClick={() => setRejecting(false)}>Keep it open</Button><Button type="submit" look="danger" busy={busy}>Reject the request</Button></div>
         </form>
