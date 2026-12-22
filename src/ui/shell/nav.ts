@@ -1,10 +1,10 @@
-import { ArrowRightLeft, BookOpenText, Bot, Building2, ChartNoAxesColumn, FlaskConical, ListFilter, OctagonMinus, ScrollText, ShieldCheck, Waypoints, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, BookOpenText, Bot, Building2, ChartNoAxesColumn, FlaskConical, LayoutDashboard, OctagonMinus, ScrollText, ShieldCheck, Waypoints, type LucideIcon } from "lucide-react";
 
 export interface NavItem { href: string; label: string; icon: LucideIcon; key: string; count?: "needsYou" | "watching" | "blocked" }
 /** Six places. A place with more than one screen shows them as tabs at its top. */
 export interface Place extends NavItem { tabs?: NavItem[] }
 export const NAV: Place[] = [
-  { href: "/app", label: "Requests", icon: ListFilter, key: "R", count: "needsYou" },
+  { href: "/app", label: "Dashboard", icon: LayoutDashboard, key: "D", count: "needsYou" },
   { href: "/app/agents", label: "Agents", icon: Bot, key: "A" },
   { href: "/app/payments", label: "Payments", icon: ArrowRightLeft, key: "P" },
   { href: "/app/vendors", label: "Vendors", icon: Building2, key: "V", tabs: [

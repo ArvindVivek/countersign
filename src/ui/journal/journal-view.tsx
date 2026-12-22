@@ -30,8 +30,7 @@ export function JournalView({ data }: { data: Data }) {
         </div>
       </PageHead>
       <Wrap className="gap-6">
-        <section role="status" className={cn("card relative overflow-hidden p-5 md:px-6", !data.intact && "border-bad")}>
-          <i aria-hidden className={cn("pointer-events-none absolute -top-28 -left-16 size-72 rounded-full opacity-[0.15] blur-3xl", data.intact ? "bg-ok" : "bg-bad")} />
+        <section role="status" data-tour="journal" className={cn("card relative overflow-hidden p-5 md:px-6", !data.intact && "border-bad")}>
           <div className="relative flex items-center gap-4">
             <Tile icon={data.intact ? Lock : LockOpen} size={44} className={data.intact ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"} />
             <div className="min-w-0"><p className="text-xl font-semibold tracking-tight">{data.intact ? "Nothing was changed" : `Entry ${data.brokenAtSeq} was changed`}</p>

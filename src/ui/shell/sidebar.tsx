@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronsUpDown, CircleHelp, Mail, Monitor, Moon, PanelLeftClose, PanelLeftOpen, RotateCcw, Search, Sun, TriangleAlert } from "lucide-react";
+import { Check, ChevronsUpDown, CircleHelp, Compass, Mail, Monitor, Moon, PanelLeftClose, PanelLeftOpen, RotateCcw, Search, Sun, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { cn } from "@/ui/lib/format";
 import { readTheme, setTheme, type ThemeChoice } from "@/ui/lib/theme";
 import { useAct } from "@/ui/lib/use-act";
 import { useShell } from "./context";
+import { useGuide } from "./guide";
 import { NAV, placeOf } from "./nav";
 
 const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
@@ -18,6 +19,7 @@ const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
 
 export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: () => void; onNavigate?: () => void }) {
   const { shell, setPanel } = useShell();
+  const guide = useGuide();
   const here = placeOf(usePathname())?.href;
   const row = "group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-base text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink max-md:h-10";
   return (
@@ -58,12 +60,13 @@ export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: 
         </div>
       </nav>
       <div className="p-2">
+        {shell.workspace.mode === "demo" && <Tip text="A walk through every feature" side="right"><button onClick={() => { guide.start(); onNavigate?.(); }} aria-label={mini ? "Guide" : undefined} className={cn(row, "mb-1 w-full", mini && "justify-center px-0")}><Compass size={17} className="text-ink-3" />{!mini && "Guide"}</button></Tip>}
         <ActAs mini={mini} />
         {!mini && (
           <div className="mt-2 px-2 pb-1 text-xs text-ink-3">
             {shell.workspace.frozen && <p className="mb-1 flex items-center gap-1.5 text-risk"><TriangleAlert size={12} />Payments are frozen</p>}
-            {!shell.workspace.evidenceRule && <p className="mb-1 flex items-center gap-1.5 text-risk"><TriangleAlert size={12} />Evidence rule is off</p>}
-            <Tip side="right" text={`Payments go through ${shell.gateway === "swytchcode" ? "Swytchcode" : "the practice gateway"}. Email is read by ${{ live: "live AI", auto: "live AI, with saved answers for the story", recorded: "saved AI answers" }[shell.reader]}.`}>
+            {!shell.workspace.evidenceRule && <Link href="/app/rules" onClick={onNavigate} className="mb-2 block rounded-md border border-risk/40 p-2 text-ink-2 hover:text-ink"><span className="flex items-center gap-1.5 text-risk"><TriangleAlert size={12} />Two-party rule is off</span>New bank accounts are paid without proof. Turn it back on.</Link>}
+            <Tip side="right" text={`Payments go through ${shell.gateway === "swytchcode" ? "Swytchcode" : "the practice gateway"}. Email is read by ${{ live: "live AI", auto: "live AI, with saved answers for the guide", recorded: "saved AI answers" }[shell.reader]}.`}>
               <p tabIndex={0} className="flex w-fit items-center gap-2 rounded-sm"><i aria-hidden className="size-1.5 rounded-full bg-ok shadow-[0_0_8px_var(--c-ok)]" />{shell.gateway === "swytchcode" ? "Swytchcode is on" : "Practice mode"}</p>
             </Tip>
           </div>

@@ -24,8 +24,7 @@ export function Recovery({ data }: { data: RecoveryView }) {
   const frozen = data.unwind.filter((u) => u.action === "freeze" || u.action === "recall");
   return (
     <>
-      <section className="card relative overflow-hidden p-5 md:p-6">
-        <i aria-hidden className="pointer-events-none absolute -top-28 -left-16 size-72 rounded-full bg-risk opacity-[0.16] blur-3xl" />
+      <section data-tour="recovery" className="card relative overflow-hidden p-5 md:p-6">
         <div className="relative">
           <div><p className="text-3xl font-semibold tracking-tight text-risk tabular-nums">{left ? `${h} h ${String(m).padStart(2, "0")} min left` : "The 72 hours are over"}</p><p className="text-ink-2">Banks can most often pull money back within 72 hours of sending it.</p></div>
         </div>

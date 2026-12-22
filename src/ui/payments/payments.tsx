@@ -28,7 +28,7 @@ export function PaymentsView({ rows }: { rows: PaymentRow[] }) {
   const missing = sum("doubted");
   return (
     <Wrap className="gap-7">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div data-tour="payments" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Arrived" value={dollars(sum("arrived"))}><CircleCheck size={30} className="text-ok md:max-lg:hidden" /></Stat>
         <Stat label="On its way" value={dollars(sum("sent", "waiting"))}><Banknote size={30} className="text-ink-3 md:max-lg:hidden" /></Stat>
         <Stat label="Missing" value={dollars(missing)} tone={missing ? "risk" : undefined}><TriangleAlert size={30} className={cn("md:max-lg:hidden", missing ? "text-risk" : "text-ink-3")} /></Stat>

@@ -6,5 +6,5 @@ import { VendorList } from "@/ui/vendors/vendors";
 export const metadata: Metadata = { title: "Vendors", description: "Who we pay, and whether we can trust the ways we reach them." };
 
 export default async function Page() {
-  return <><PageHead title="Vendors" /><Wrap><VendorList rows={await vendors()} /></Wrap></>;
+  return <><PageHead title="Vendors" /><Wrap><div data-tour="vendors"><VendorList rows={await vendors()} /></div></Wrap></>;
 }

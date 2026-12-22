@@ -1,6 +1,6 @@
 "use client";
 import { Command } from "cmdk";
-import { Building2, FlaskConical, Mail, StepForward } from "lucide-react";
+import { Building2, Compass, FlaskConical, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog as D } from "radix-ui";
 import { actAs } from "@/app/actions";
@@ -10,7 +10,7 @@ import { KIND } from "@/ui/lib/meta";
 import { useAct } from "@/ui/lib/use-act";
 import { useShell } from "./context";
 import { NAV_ITEMS } from "./nav";
-import { useStory } from "./story";
+import { useGuide } from "./guide";
 
 const item = "flex min-h-8 cursor-default items-center gap-2 rounded-md px-2 data-[selected=true]:bg-hover max-md:min-h-10";
 const group = "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-3";
@@ -19,7 +19,7 @@ export function CommandMenu() {
   const { panel, setPanel, shell, cases, vendors, attacks } = useShell();
   const router = useRouter();
   const [act] = useAct();
-  const story = useStory();
+  const guide = useGuide();
   const { remember, onCloseAutoFocus } = useFocusBack();
   const run = (fn: () => void) => () => { setPanel(null); fn(); };
   const go = (href: string) => run(() => router.push(href));
@@ -34,7 +34,7 @@ export function CommandMenu() {
             <Command.List className="quiet-scroll max-h-[min(420px,60dvh)] overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-8 text-center text-ink-2">Nothing matches. Try a vendor name or a request number.</Command.Empty>
               <Command.Group heading="Do" className={group}>
-                {story.next && !story.busy && <Command.Item className={item} value="next story step guided" onSelect={run(story.advance)}><StepForward size={14} className="text-ink-3" />Next story step<span className="truncate text-ink-3">{story.next.title}</span></Command.Item>}
+                {shell.workspace.mode === "demo" && <Command.Item className={item} value="guide tour help walk through every feature" onSelect={run(guide.start)}><Compass size={14} className="text-ink-3" />Open the guide</Command.Item>}
                 <Command.Item className={item} value="write an email send message" onSelect={() => setPanel("write")}><Mail size={14} className="text-ink-3" />Write an email<span className="ml-auto"><Kbd keys={["E"]} /></span></Command.Item>
               </Command.Group>
               <Command.Group heading="Go to" className={group}>

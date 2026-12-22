@@ -25,7 +25,7 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
         <Segmented label="Show" value={all ? "all" : "blocked"} onChange={(v) => setAll(v === "all")} options={[{ id: "blocked", label: `Blocked ${blocked.length}` }, { id: "all", label: `All ${events.length}` }]} />
       </PageHead>
       {!shown.length ? <Empty icon={ShieldCheck} title="Nothing has been blocked yet" action={<Link href="/app/lab" className={buttonClass("primary")}>Open the attack lab</Link>}>Run an attack and every refused call lands here.</Empty> : (
-        <Wrap>
+        <Wrap><div data-tour="blocked">
         <ul className="grid grid-cols-1 gap-2.5">
           {shown.map((e) => { const d = DECISION[e.decision]; const amount = amountIn(e.args); return (
             <li key={e.id}>
@@ -57,7 +57,7 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
               </details>
             </li>); })}
         </ul>
-        </Wrap>
+        </div></Wrap>
       )}
     </>
   );
