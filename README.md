@@ -138,6 +138,7 @@ The settings for real services are explained in [.env.example](.env.example).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the data model, the rule in detail, and what happens when each part fails.
 - [LEARNED.md](LEARNED.md) is what worked and what surprised me with Swytchcode, Adaption and LangGraph.
 - [docs/technologies.md](docs/technologies.md) lists every library and service with its license.
+- [docs/design.md](docs/design.md) explains the seal and the rules the screens follow.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) cover changes and security reports.
 
 The code is under the [MIT license](LICENSE).

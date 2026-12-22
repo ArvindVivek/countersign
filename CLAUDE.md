@@ -25,6 +25,7 @@ Swytchcode setup and live checks are in `docs/swytchcode.md`, training is in `do
 | `src/server/gateway` | Swytchcode (`swy.ts`), local stand-in, `verifier.ts`, bank, mail, alerts |
 | `src/server/attacks`, `src/server/seed` | Attack lab, practice company and guided story |
 | `src/app`, `src/ui` | Pages, server actions, screens. The public page is `src/ui/site` |
+| `src/ui/kit` | Shared parts: cards, buttons, page frame, and the seal (`seal.tsx`) |
 | `src/company`, `bench`, `training` | Email generator, benchmarks, training data and the Adaption script |
 | `swytchcode/agent`, `swytchcode/vault` | The two Swytchcode projects. `policies.json` holds the rules |
 | `fixtures/llm` | Saved model answers |
@@ -40,6 +41,8 @@ git: never print, log or commit them.
 - The verifier reads everything again from the database and trusts nothing the caller sends.
 - Every rule in `policies.json` has its own tests, and the local evaluator must agree with Swytchcode.
 - Stripe is test mode only. The code ignores any key that does not start with `sk_test_`.
+- The design rules in `docs/design.md` hold: one picture (the seal), color only for parties and statuses, glass only for things
+  that float, and as few words as possible.
 - Text for users is plain US English. No customer claims: the companies are made up.
 
 ## Gotchas and their causes
@@ -66,6 +69,8 @@ git: never print, log or commit them.
 - **`.env.local` is read by `npm run dev` and `npm run start`.** If it sets `GATEWAY=swytchcode`, local clicks make real calls.
 - **Mail.** Never connect or use the owner's personal Gmail. The connect page accepts whichever account is picked, so only the
   project's own mailbox goes in `ALERT_TO`, and the app makes no mail call when the connected address is a different one.
+- **The pictures on the landing page are real captures.** `src/ui/site/screen.png` is the request page after "Call Kyle" and
+  `seal.png` is the glass seal, used in the share image. Take them again when those screens change.
 - **Next.js 16** differs from older versions. Read the guide in `node_modules/next/dist/docs/` before changing pages.
 
 ## Deploy
