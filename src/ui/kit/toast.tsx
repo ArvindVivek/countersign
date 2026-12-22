@@ -24,7 +24,7 @@ export function Toaster() {
         <div key={t.id} className="pointer-events-auto flex max-w-lg animate-pop items-start gap-2 rounded-lg glass py-2.5 pr-2.5 pl-3.5">
           {t.tone === "ok" ? <CircleCheck size={16} className="mt-0.5 text-ok" /> : <CircleAlert size={16} className="mt-0.5 text-bad" />}
           <span className="min-w-0 break-words">{t.text}</span>
-          <button onClick={() => drop(t.id)} aria-label="Dismiss" className="ml-1 grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"><X size={14} /></button>
+          <button onClick={() => drop(t.id)} aria-label="Dismiss" className="ml-1 grid size-6 shrink-0 max-md:-my-2 max-md:size-10 place-items-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"><X size={14} /></button>
         </div>
       ))}
     </div>

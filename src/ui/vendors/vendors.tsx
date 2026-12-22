@@ -21,7 +21,7 @@ export function VendorList({ rows }: { rows: VendorRow[] }) {
         <span className="flex items-center gap-3"><Monogram name={v.name} /><span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold">{v.name}</span><span className="block truncate text-ink-3">{v.trade}</span></span>{v.openCases > 0 && <Pill tone="idle">{v.openCases} open</Pill>}</span>
         <span className="mt-5 flex items-end justify-between gap-3">
           <span className="min-w-0"><span className="block text-lg font-semibold tracking-tight tabular-nums">{dollars(v.paidCents)}</span><span className="block truncate text-xs text-ink-3">{v.account ? `${v.account.last4} at ${v.account.bankName}` : "No account yet"}</span></span>
-          {v.status === "frozen" ? <Pill tone="warn"><Snowflake size={12} />Frozen</Pill> : v.chainOk ? <Pill tone="ok"><Link2 size={12} />Known</Pill> : <Pill tone="warn"><Unlink size={12} />Unconfirmed contact</Pill>}
+          {v.status === "frozen" ? <Pill tone="warn"><Snowflake size={12} />Frozen</Pill> : v.status === "pending" ? <Pill tone="idle">New</Pill> : v.chainOk ? <Pill tone="ok"><Link2 size={12} />Known</Pill> : <Pill tone="warn"><Unlink size={12} />Unconfirmed contact</Pill>}
         </span>
       </Link></li>))}</ul>
   );

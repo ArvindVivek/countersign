@@ -58,7 +58,7 @@ export const Tile = ({ icon: Icon, className, size = 32 }: { icon: LucideIcon; c
 /** One number worth reading, with room for a small picture beside it. */
 export const Stat = ({ label, value, tone, children, className }: { label: string; value: ReactNode; tone?: Tone; children?: ReactNode; className?: string }) => (
   <div className={cn("card flex min-w-0 items-end justify-between gap-4 px-5 py-4", className)}>
-    <div className="min-w-0"><p className="truncate text-ink-3">{label}</p><p className={cn("mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums", tone && TONE_TEXT[tone])}>{value}</p></div>
+    <div className="min-w-0"><p className="truncate text-ink-3">{label}</p><p className={cn("mt-1 truncate text-2xl max-sm:text-xl font-semibold tracking-tight tabular-nums", tone && TONE_TEXT[tone])}>{value}</p></div>
     {children}
   </div>
 );
@@ -71,10 +71,10 @@ export const Pill = ({ tone, children, className }: { tone: Tone; children: Reac
 /** Two or three choices that swap what is shown. */
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: ReactNode; name?: string; className?: string }[]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-lg border border-line bg-raised p-0.5">
+    <div role="group" aria-label={label} className="flex rounded-lg border border-line bg-raised p-0.5 max-md:p-0">
       {options.map((o) => (
         <button key={o.id} type="button" title={o.name} aria-label={o.name} aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cn("grid h-7 min-w-8 place-items-center rounded-md px-2 text-ink-3 transition-colors hover:text-ink max-md:h-9 max-md:min-w-10", value === o.id && "bg-selected text-ink shadow-[inset_0_1px_0_var(--c-sheen)]", o.className)}>{o.label}</button>
+          className={cn("grid h-7 min-w-8 place-items-center rounded-md px-2 text-ink-3 transition-colors hover:text-ink max-md:h-10 max-md:min-w-10", value === o.id && "bg-selected text-ink shadow-[inset_0_1px_0_var(--c-sheen)]", o.className)}>{o.label}</button>
       ))}
     </div>
   );

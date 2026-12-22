@@ -23,7 +23,7 @@ export default async function Page({ params }: PageProps<"/app/vendors/[id]">) {
     <>
       <PageHead title={<span className="flex items-center gap-3"><Monogram name={v.row.name} size={32} />{v.row.name}</span>} />
       <Wrap className="max-w-[1020px]">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><Stat label="Paid so far" value={dollars(v.row.paidCents)} /><Stat label="With us since" value={dayYear(v.row.since)} /><Stat label="Trade" value={v.row.trade} /></div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3"><Stat label="Paid so far" value={dollars(v.row.paidCents)} /><Stat label="With us since" value={dayYear(v.row.since)} /><Stat label="Trade" value={v.row.trade} className="max-lg:hidden" /></div>
         <Section title="How we know them" note="A new contact counts only if an older one confirmed it."><ContactChain contacts={v.contacts} /></Section>
         <Section title="Bank accounts over time"><AccountHistory accounts={v.accounts} /></Section>
         <Section title="What we believed, and when" note="Drag back to any day."><BeliefSlider facts={v.facts} accounts={v.accounts} contacts={v.contacts} /></Section>

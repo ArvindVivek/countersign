@@ -1,10 +1,11 @@
 "use client";
 import { ArrowRight, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { advanceStory } from "@/app/actions";
+import { advanceStory, resetDemo } from "@/app/actions";
 import type { StoryStep } from "@/server/contracts";
-import { Button } from "@/ui/kit/button";
+import { Button, buttonClass } from "@/ui/kit/button";
 import { Tip } from "@/ui/kit/overlay";
 import { toast } from "@/ui/kit/toast";
 import { cn } from "@/ui/lib/format";
@@ -13,7 +14,7 @@ import { useAct } from "@/ui/lib/use-act";
 import { useProgress } from "@/ui/lib/use-progress";
 import { useShell } from "./context";
 
-interface Story { next: StoryStep | null; advance: () => void; busy: boolean }
+interface Story { next: StoryStep | null; advance: () => void; again: () => void; busy: boolean }
 const Ctx = createContext<Story | null>(null);
 
 /** One story for the bar and the command menu, so a step started in one shows in the other. */
@@ -27,6 +28,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
   const next = story.steps[story.step] ?? null;
   const value = useMemo(() => ({
     next, busy,
+    again: () => act(resetDemo, () => router.push("/app")),
     advance: () => act(async () => {
       const r = await advanceStory();
       if (!r) return;
@@ -46,11 +48,11 @@ export function useStory(): Story {
 /** A glass card under the page, never on top of it. */
 export function StoryDock() {
   const { story } = useShell();
-  const { next, advance, busy } = useStory();
+  const { next, advance, again, busy } = useStory();
   const [shown, show] = usePref<"yes" | "no">("story", "yes");
   const progress = useProgress(busy ? "story" : null);
   if (shown === "no")
-    return <button onClick={() => show("yes")} className="mx-auto rounded-full glass px-3 py-1 text-xs text-ink-2 hover:text-ink max-md:my-1.5 max-md:min-h-9">Show the guided story</button>;
+    return <button onClick={() => show("yes")} className="mx-auto rounded-full glass px-3 py-1 text-xs text-ink-2 hover:text-ink max-md:my-1.5 max-md:min-h-10">Show the guided story</button>;
   const at = Math.min(story.step + 1, story.steps.length);
   return (
     <aside aria-label="Guided story" className="relative mx-auto w-full max-w-[880px] overflow-hidden glass px-4 pt-3.5 pb-3 max-md:rounded-t-xl max-md:border-x-0 max-md:border-b-0 md:rounded-xl md:pr-3 md:pl-5">
@@ -67,7 +69,8 @@ export function StoryDock() {
               <p role="status" className="col-start-1 row-start-1 line-clamp-2 text-ink">{busy && (progress ? progress.text : "Started. Each finished step shows here.")}</p>
             </div>
           </div>
-        ) : <p className="min-w-0 flex-1 text-ink-2">That is the whole story. Reset the demo to play it again, or try your own attack.</p>}
+        ) : <p className="min-w-0 flex-1 text-ink-2">That is the whole story.</p>}
+        {!next && <><Button look="quiet" busy={busy} onClick={again}>Play again</Button><Link href="/app/lab" className={buttonClass("primary")}>Try an attack</Link></>}
         {next && <Button look="primary" busy={busy} onClick={advance}>{next.cta}{!busy && <ArrowRight size={14} />}</Button>}
         <Tip text="Hide the guided story" side="top"><button onClick={() => show("no")} aria-label="Hide the guided story" className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 hover:bg-ink/8 hover:text-ink max-md:-mr-2 max-md:size-10"><X size={14} /></button></Tip>
       </div>

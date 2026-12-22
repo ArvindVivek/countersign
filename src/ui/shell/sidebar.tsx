@@ -41,7 +41,7 @@ export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: 
       <div className="px-2 pb-2">
         <Tip text="Search or run a command" keys={["⌘", "K"]} side="right">
           <button onClick={() => setPanel("command")} aria-label="Search or run a command"
-            className={cn("flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-ink/4 px-2.5 text-ink-3 hover:text-ink max-md:h-10", mini && "justify-center px-0")}>
+            className={cn("flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-ink/4 px-2.5 text-ink-2 hover:text-ink max-md:h-10", mini && "justify-center px-0")}>
             <Search size={14} />{!mini && <><span className="flex-1 text-left">Search</span><Kbd keys={["⌘", "K"]} /></>}
           </button>
         </Tip>
