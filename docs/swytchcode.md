@@ -47,7 +47,7 @@ Both projects carry this same list. The agent's project has only two of our tool
 | `approval-required`, `approval-must-be-ours` | paying without a person, or with a made-up approval |
 | `daily-cap`, `vendor-weekly-cap`, `hourly-count` | more than $250,000 a day, $150,000 a week to one vendor, or 20 payments an hour, per company |
 
-The vault has its own limits: dollars only, $150,000 for one bank movement, $250,000 of transfers a day across all companies,
+The vault has its own limits: dollars only, $150,000 for one bank movement, $2,500,000 of transfers a day across all companies,
 30 emails an hour. Every rule carries its own tests, run by `swytchcode policy validate` and again by our test suite.
 
 Swytchcode does not count blocked calls, so our own code does: ten blocks in ten minutes stop all payments. Swytchcode counts one
@@ -95,6 +95,8 @@ hosted app can carry them. `stripe-accounts.json` holds test account ids, not ke
 - **A header key needs `"auth": { "type": "api_key_header", "header_name": "x-vault-key" }`.** The public guide shows `api_key` with
   `header`, which sends `Authorization` instead.
 - **`--dry-run` prints that custom header in clear text** once the key is connected. Do not dry-run the `countersign` tools where output is kept.
+- **A limit in our own rules is reported as `rate_limit`, with `"source": "policy"`.** The same category can also come from the provider. Read the
+  source: the first was never sent, the second is not a clear answer.
 - An unlisted tool fails with exit code 2 before any policy runs. We record it as stopped by `allowed-tools`.
 - `Stripe-Account` and `Idempotency-Key` pass through as normal headers. Gmail needs `Content-Type: application/json` set by hand.
 - `one-run-per-ticket` counts every send, even one our verifier refuses. The next request for a ticket then gives a new number, and a

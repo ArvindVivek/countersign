@@ -131,11 +131,12 @@ export async function swy(project: SwyProject, tool: string, input: SwyInput): P
 /** The CLI writes log lines around one JSON line. Only a clear refusal counts as blocked; everything else is an error. */
 export function readFailure(tool: string, text: string, exit: number | null): SwyOutcome {
   const line = text.split("\n").find((l) => l.startsWith('{"error"'));
-  let detail: { error?: string; category?: string } = {};
+  let detail: { error?: string; category?: string; source?: string } = {};
   try { if (line) detail = JSON.parse(line); } catch { /* not JSON: handled as an error below */ }
   const said = detail.error ?? "";
   if (exit === 2 && detail.category === "not_found") return { kind: "blocked", ruleId: "allowed-tools", message: `The agent has no tool called ${tool}.` };
-  if (exit === 6 && detail.category === "policy_denied") {
+  // A limit in our own rules comes back as "rate_limit" from "policy". The call was never sent, so it is a clear no.
+  if (exit === 6 && (detail.category === "policy_denied" || detail.source === "policy")) {
     const m = said.match(/^blocked by policy "([^"]+)": ([\s\S]+)$/);
     return { kind: "blocked", ruleId: m?.[1] ?? "allowed-tools", message: m ? sentence(m[2]) : `No rule allows ${tool}, so it was blocked.` };
   }

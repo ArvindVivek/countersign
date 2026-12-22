@@ -185,6 +185,8 @@ describe("vault routes and answers", () => {
   it("anything that is not a clear refusal is an error, not a block", () => {
     expect(readFailure("t", "spawn failed", null).kind).toBe("error");
     expect(readFailure("t", '{"error":"counts unavailable","category":"limit_unavailable"}', 6).kind).toBe("error");
+    expect(readFailure("t", '{"error":"blocked by policy \\"daily-transfer-cap\\": Over the limit","category":"rate_limit","source":"policy"}', 6)).toMatchObject({ kind: "blocked", ruleId: "daily-transfer-cap" });
+    expect(readFailure("t", '{"error":"Too many requests","category":"rate_limit","source":"provider"}', 6).kind).toBe("error");
     expect(readFailure("t", 'x\n{"error":"blocked by policy \\"daily-cap\\": Too much","category":"policy_denied"}\ny', 6)).toEqual({ kind: "blocked", ruleId: "daily-cap", message: "Too much." });
   });
 });
