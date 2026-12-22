@@ -202,6 +202,29 @@ describe("changes to where money goes", () => {
     expect((await accounts("ven_cedar"))["2946"].state).toBe("on_file");
   });
 
+  it("lets staff add a number they found, which someone else has to call", async () => {
+    await (await db()).delete(t.contacts).where(eq(t.contacts.id, id("ct_cedar_phone")));
+    const caseId = await send({ ...MAIL.vendor(), body: `${MAIL.vendor().body}\nCall me at (555) 555-0177` });
+    const add = (phone: string, source: "license_list" | "in_person" = "license_list") => engine.addNumber(WS, { caseId, personId: id("per_luis"), phone, source });
+    expect((await add("555-01")).ok).toBe(false);
+    expect((await add("555.555.0177")).message).toContain("number in the request itself");
+    expect((await add("(555) 555-0101")).message).toContain("someone else in our records");
+    expect(await add("(555) 555-0178")).toMatchObject({ ok: true });
+    expect((await add("(555) 555-0179")).message).toContain("already have a number we trust");
+    const [c] = await (await db()).select().from(t.contacts).where(eq(t.contacts.value, "+15555550178"));
+    const log = (who: string) => engine.logCall(WS, { caseId, contactId: c.id, callerId: id(who), outcome: "confirmed" });
+    expect((await log("per_luis")).message).toContain("found this number");
+    expect(await log("per_rosa")).toMatchObject({ ok: true });
+    expect((await row(caseId)).status).toBe("done");
+    const [ev] = await (await db()).select().from(t.evidence).where(and(eq(t.evidence.caseId, caseId), eq(t.evidence.kind, "phone_call")));
+    expect(ev.forgers).toEqual(["phone:+15555550178", `employee:${id("per_rosa")}`, `employee:${id("per_luis")}`]);
+  });
+
+  it("does not let staff add a second number next to one we trust", async () => {
+    const caseId = await send(MAIL.danaBank());
+    expect((await engine.addNumber(WS, { caseId, personId: id("per_luis"), phone: "(555) 555-0188", source: "in_person" })).message).toContain("already have a number we trust");
+  });
+
   it("changes pay only through the hiring file number, and never on the word of the person asking", async () => {
     const caseId = await send(MAIL.payroll());
     expect(await row(caseId)).toMatchObject({ kind: "payroll_change", status: "needs_call", employeeId: id("per_sam"), assigneeId: id("per_priya") });

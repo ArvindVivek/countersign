@@ -10,6 +10,7 @@ import { record } from "@/server/journal";
 import { rejectChange } from "./changes";
 import { caseGraph } from "./graph";
 import { waitingBills } from "./intake";
+import { addNumber, whoAdded } from "./numbers";
 import { receiptCheck } from "./recovery";
 import { evidenceOf, getCase, getPerson, isOpen, liveTicket, load, now, updateCase, usd } from "./store";
 
@@ -71,12 +72,15 @@ export const engine: Engine = {
     if (!contact || contact.channel !== "phone") return no("Pick a phone number that belongs to this vendor or employee.");
     if (caller.id === s.claim.requesterId) return no(`${caller.name} asked for this change, so someone else has to make the call.`);
 
+    const addedBy = await whoAdded(ws, contact.id);
+    if (addedBy === caller.id) return no(`${caller.name} found this number, so someone else has to make the call.`);
+
     const trusted = traceChain(contact.id, s.contacts).unbroken;
     const said = { confirmed: "yes", denied: "no", no_answer: "no answer" }[i.outcome];
     const label = `${caller.name} called ${contact.label}: ${said}`;
     await (await db()).insert(evidence).values({
       id: newId("ev"), workspaceId: ws, caseId: c.id, factKey: c.factKey, kind: "phone_call", label, result: i.outcome === "no_answer" ? "nothing" : i.outcome,
-      forgers: [`phone:${contact.value}`, `employee:${caller.id}`], contactId: contact.id, recordedCall: i.outcome !== "no_answer", actorId: caller.id, at: s.at, detail: i.note ?? null,
+      forgers: [`phone:${contact.value}`, `employee:${caller.id}`, ...(addedBy ? [`employee:${addedBy}` as const] : [])], contactId: contact.id, recordedCall: i.outcome !== "no_answer", actorId: caller.id, at: s.at, detail: i.note ?? null,
     });
     await record(ws, { caseId: c.id, actor: caller.id, type: "call", title: label, data: { contactId: contact.id, outcome: i.outcome, trusted } });
     await runCase(ws, c.id);
@@ -86,6 +90,12 @@ export const engine: Engine = {
     if (after.status === "rejected") return { ok: true, message: "They said no, so the request is rejected. No money can move because of it." };
     if (after.status === "done") return { ok: true, message: "Confirmed. The change is now on file." };
     return { ok: true, message: `Saved. ${after.plan?.why ?? after.rulingDetail?.reason ?? "More proof is still needed."}` };
+  },
+
+  async addNumber(ws, i) {
+    const saved = await addNumber(ws, i);
+    if (saved.ok) await runCase(ws, i.caseId);
+    return saved;
   },
 
   async approveTicket(ws, i) {

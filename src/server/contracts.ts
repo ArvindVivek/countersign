@@ -45,11 +45,15 @@ export interface Engine {
   runCase(workspaceId: string, caseId: string): Promise<void>;
   /** A person records a call to a contact. The caller may not be the requester or later the approver. */
   logCall(workspaceId: string, input: { caseId: string; contactId: string; callerId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string }): Promise<ActionResult>;
+  /** Staff add a number they found themselves, when there is none we trust. Someone else has to make the call. */
+  addNumber(workspaceId: string, input: { caseId: string; personId: string; phone: string; source: PhoneSource; where?: string }): Promise<ActionResult>;
   approveTicket(workspaceId: string, input: { caseId: string; approverId: string; cardFingerprint: string }): Promise<ActionResult>;
   rejectCase(workspaceId: string, input: { caseId: string; personId: string; note?: string }): Promise<ActionResult>;
   /** The vendor says the money arrived, or never came. "missing" starts recovery: freeze, recall packet, unwind. */
   receiptCheck(workspaceId: string, input: { paymentId: string; personId: string; outcome: "arrived" | "missing"; note?: string }): Promise<ActionResult>;
 }
+/** Where staff found a phone number. */
+export type PhoneSource = "license_list" | "directory" | "contract" | "in_person";
 export type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
 /* ---------- journal (src/server/journal.ts, already written) ---------- */

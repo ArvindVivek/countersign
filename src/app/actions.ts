@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { messages, people, workspaces } from "@/db/schema";
-import type { ActionResult, AttackRun, NewMessage, StoryView } from "@/server/contracts";
+import type { ActionResult, AttackRun, NewMessage, PhoneSource, StoryView } from "@/server/contracts";
 import { searchAll, type SearchHit } from "@/server/queries";
 import { createWorkspace } from "@/server/seed";
 import { advanceStory as runStep, changeSettings, isPlain } from "@/server/seed/story";
@@ -106,6 +106,12 @@ export async function logCall(input: { caseId: string; contactId: string; outcom
   return run("logCall", async ({ ws, me }) => {
     const v = z.object({ caseId: id, contactId: id, outcome: z.enum(["confirmed", "denied", "no_answer"]), note }).parse(input);
     return (await engine()).logCall(ws, { ...v, callerId: me });
+  });
+}
+export async function addNumber(input: { caseId: string; phone: string; source: PhoneSource; where?: string }): Promise<ActionResult> {
+  return run("addNumber", async ({ ws, me }) => {
+    const v = z.object({ caseId: id, phone: z.string().max(40), source: z.enum(["license_list", "directory", "contract", "in_person"]), where: note }).parse(input);
+    return (await engine()).addNumber(ws, { ...v, personId: me });
   });
 }
 /** The fingerprint is the one on the card the person saw. If the payment changed since, the approval fails. */
