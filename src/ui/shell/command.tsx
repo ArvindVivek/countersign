@@ -26,11 +26,11 @@ export function CommandMenu() {
   return (
     <D.Root open={panel === "command"} onOpenChange={(o) => setPanel(o ? "command" : null)}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 animate-fade bg-[rgb(8_10_14/0.45)]" />
-        <D.Content aria-describedby={undefined} onOpenAutoFocus={remember} onCloseAutoFocus={onCloseAutoFocus} className="fixed top-[12dvh] left-1/2 z-50 w-[calc(100vw-24px)] max-w-xl -translate-x-1/2 animate-fade overflow-hidden rounded-lg border border-line-strong bg-surface shadow-overlay">
+        <D.Overlay className="fixed inset-0 z-50 animate-fade bg-[rgb(4_6_10/0.55)] backdrop-blur-[3px]" />
+        <D.Content aria-describedby={undefined} onOpenAutoFocus={remember} onCloseAutoFocus={onCloseAutoFocus} className="fixed top-[12dvh] left-1/2 z-50 w-[calc(100vw-24px)] max-w-xl -translate-x-1/2 animate-fade overflow-hidden rounded-xl glass shadow-overlay">
           <D.Title className="sr-only">Search or run a command</D.Title>
           <Command loop>
-            <Command.Input placeholder="Find a request or vendor, or type what you want to do" className="h-11 w-full border-b border-line bg-transparent px-4 text-base outline-none placeholder:text-ink-3" />
+            <Command.Input placeholder="Find a request or vendor, or type what you want to do" className="h-13 w-full border-b border-line bg-transparent px-4 text-base outline-none placeholder:text-ink-3" />
             <Command.List className="quiet-scroll max-h-[min(420px,60dvh)] overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-8 text-center text-ink-2">Nothing matches. Try a vendor name or a request number.</Command.Empty>
               <Command.Group heading="Do" className={group}>

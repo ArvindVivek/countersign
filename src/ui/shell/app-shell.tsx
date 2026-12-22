@@ -24,21 +24,23 @@ function Frame({ children }: { children: ReactNode }) {
   const [side, setSide] = usePref<"open" | "mini">("sidebar", "open");
   useHotkeys();
   return (
-    <div className="flex h-dvh overflow-hidden">
-      <aside className={cn("shrink-0 border-r border-line max-md:hidden", side === "mini" ? "w-12" : "w-[232px]")}>
+    <div className="aura flex h-dvh overflow-hidden md:gap-1 md:p-2">
+      <aside className={cn("shrink-0 max-md:hidden", side === "mini" ? "w-12" : "w-[224px]")}>
         <Sidebar mini={side === "mini"} onMini={() => setSide(side === "mini" ? "open" : "mini")} />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col bg-surface">
-        <div className="flex items-center gap-2 border-b border-line bg-canvas px-2 py-1 md:hidden">
+      <div className="flex min-w-0 flex-1 flex-col md:gap-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-line bg-surface/85 md:rounded-xl md:border md:shadow-[inset_0_1px_0_var(--c-sheen),0_20px_60px_-24px_var(--c-shade)]">
+        <div className="flex items-center gap-2 border-b border-line px-2 py-1 md:hidden">
           <button onClick={() => setPanel("nav")} aria-label="Open the menu" className="grid size-10 place-items-center rounded-md text-ink-2"><MenuIcon size={18} /></button>
           <Wordmark /><span className="truncate font-semibold">{shell.workspace.name}</span>
         </div>
         <main id="main" className="quiet-scroll relative min-h-0 flex-1 overflow-y-auto">{children}</main>
+        </div>
         <StoryDock />
       </div>
       <D.Root open={panel === "nav"} onOpenChange={(o) => setPanel(o ? "nav" : null)}>
         <D.Portal>
-          <D.Overlay className="fixed inset-0 z-40 animate-fade bg-[rgb(8_10_14/0.45)] md:hidden" />
+          <D.Overlay className="fixed inset-0 z-40 animate-fade bg-[rgb(4_6_10/0.55)] backdrop-blur-[3px] md:hidden" />
           <D.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 w-[280px] animate-sheet border-r border-line-strong bg-canvas md:hidden">
             <D.Title className="sr-only">Menu</D.Title><Sidebar mini={false} onNavigate={() => setPanel(null)} />
           </D.Content>

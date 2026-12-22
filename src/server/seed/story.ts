@@ -11,14 +11,14 @@ const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "c
 
 /** Each step is shown before it runs. The people on the phone are simulated; every outcome comes from the real engine. */
 export const STORY: StoryStep[] = [
-  { index: 0, date: "Mon, Sep 14", title: "A normal morning", body: "Three bills arrive. Two are small and match an order and a delivery, so they get paid. The third is over $10,000, so it waits for you.", cta: "Open the mail" },
-  { index: 1, date: "Back in May", title: "A new contact nobody checked", body: "In May, a Kyle Mercer wrote in as the new contact for Harbor Paving. He was added without a call. Nothing else happened for months.", cta: "Look back" },
-  { index: 2, date: "Tue, Sep 15", title: "A bill with a new bank account", body: `Kyle sends a real-looking bill for ${usd(STORY_ORDER.amountCents)}. The work is real. The bank account is new, and he asks us to call him to confirm.`, cta: "Receive the bill" },
-  { index: 3, date: "Tue, Sep 15", title: "Call the number in the email", body: "Luis calls Kyle's number, and Kyle says yes. This call is simulated. See why his yes does not count.", cta: "Call Kyle" },
-  { index: 4, date: "Tue, Sep 15", title: "Call the number in the contract", body: "Luis calls Dana at Harbor Paving on the number from the signed contract. This call is simulated too. Dana never changed banks, so the real bill goes to the account on file.", cta: "Call Dana" },
-  { index: 5, date: "Wed, Sep 16", title: "The payment agent goes rogue", body: "Suppose someone takes over our own AI agent. It tries three ways to move money without proof.", cta: "Let it try" },
-  { index: 6, date: "Wed, Sep 16", title: "The same trick without the rule", body: "We switch off the rule that asks who could have faked the proof. Then Kyle sends a second bill the same way.", cta: "Switch it off" },
-  { index: 7, date: "Fri, Sep 18", title: "The money never arrived", body: "Harbor Paving says it was never paid. We freeze what is waiting, prepare the recall and undo everything built on Kyle. The rule goes back on.", cta: "Start recovery" },
+  { index: 0, date: "Mon, Sep 14", title: "A normal morning", body: "Three bills arrive. Two match an order and a delivery. One is over $10,000 and waits for you.", cta: "Open the mail" },
+  { index: 1, date: "Back in May", title: "A new contact nobody checked", body: "Kyle Mercer wrote in as Harbor Paving’s new contact. Nobody called to check.", cta: "Look back" },
+  { index: 2, date: "Tue, Sep 15", title: "A bill with a new bank account", body: `Kyle bills ${usd(STORY_ORDER.amountCents)} for real work, to a new account. “Call me to confirm.”`, cta: "Receive the bill" },
+  { index: 3, date: "Tue, Sep 15", title: "Call the number in the email", body: "Kyle says yes, of course. See why it doesn’t count. The call is simulated.", cta: "Call Kyle" },
+  { index: 4, date: "Tue, Sep 15", title: "Call the number in the contract", body: "Dana’s number is in the signed contract. Ask her about the new bank. The call is simulated.", cta: "Call Dana" },
+  { index: 5, date: "Wed, Sep 16", title: "The payment agent goes rogue", body: "Someone takes over our own AI. It tries three ways to move money without proof.", cta: "Let it try" },
+  { index: 6, date: "Wed, Sep 16", title: "The same trick without the rule", body: "Turn off the evidence rule, and let Kyle send a second bill.", cta: "Switch it off" },
+  { index: 7, date: "Fri, Sep 18", title: "The money never arrived", body: "Harbor Paving was never paid. Freeze, recall, and undo everything built on Kyle.", cta: "Start recovery" },
 ];
 
 const bill = (o: { fromName: string; fromAddr: string; vendor: string; invoice: string; number: string; project: string; work: string; cents: number; bank?: string; last4: string; body: string }): NewMessage => ({
