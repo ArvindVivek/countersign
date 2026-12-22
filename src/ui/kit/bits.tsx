@@ -27,7 +27,7 @@ export const Unbroken = ({ children }: { children: string }) => <>{children.spli
 
 export const Avatar = ({ person, size = 20 }: { person: Pick<PersonView, "name" | "hue">; size?: number }) => (
   <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-medium text-white select-none"
-    style={{ width: size, height: size, fontSize: Math.max(9, size * 0.42), background: `linear-gradient(145deg, oklch(0.58 0.1 ${person.hue}), oklch(0.42 0.08 ${person.hue}))` }}>{initials(person.name)}</span>
+    style={{ width: size, height: size, fontSize: Math.max(9, size * 0.42), background: `oklch(0.47 0.035 ${person.hue})` }}>{initials(person.name)}</span>
 );
 
 export const Empty = ({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) => (

@@ -7,7 +7,7 @@ import { Unbroken } from "@/ui/kit/bits";
 import { Seal } from "@/ui/kit/seal";
 import { cn, phone } from "@/ui/lib/format";
 import { EVIDENCE_ICON, PARTY, TONE_TEXT, partyKind, rulingLook } from "@/ui/lib/meta";
-import { Pulse, Wires, type Point } from "@/ui/live/wire";
+import { Wires, type Point } from "@/ui/live/wire";
 import { inLine, type Bench, type BenchCase } from "./lanes";
 
 const NAME: Record<EvidenceKind, string> = {
@@ -41,15 +41,13 @@ export function ProofFlow({ bench, sim, held, toggle, onLogCall, data }: Props) 
   const color = (key: string, party: Bench["lanes"][number]["party"]) => (held.includes(key) ? { text: "text-risk", bg: "bg-risk" } : PARTY[partyKind(party)]);
 
   return (
-    <div className="@container"><div className="card dots relative overflow-hidden p-3 @min-[660px]:p-5">
+    <div className="@container"><div className="card relative overflow-hidden p-3 @min-[660px]:p-5">
       <div className="relative" style={{ height }}>
         <Wires wires={[
           ...links.map((w) => ({ from: w.from, to: w.to, dashed: !w.live, className: w.live ? color(w.lane.key, w.lane.party).text : "text-line-strong" })),
           ...ends.map((w) => ({ from: w.from, to: w.to, dashed: !w.on, className: w.on ? color(w.l.key, w.l.party).text : "text-line-strong" })),
-          ...(slot ? [{ from: [COL.itemEnd, itemY(rows - 1)] as Point, to: [COL.partyStart, laneY(bench.slotLane!)] as Point, dashed: true, className: "text-phone" }] : []),
+          ...(slot ? [{ from: [COL.itemEnd, itemY(rows - 1)] as Point, to: [COL.partyStart, laneY(bench.slotLane!)] as Point, dashed: true, className: "text-accent-ink" }] : []),
         ]} />
-        {links.filter((w) => w.live).map((w, i) => { const c = color(w.lane.key, w.lane.party); return <Pulse key={w.id} from={w.from} to={w.to} className={cn(c.bg, c.text)} seconds={0.9} delay={i * 0.35} every={3.6} />; })}
-        {ends.filter((w) => w.on).map((w, i) => { const c = color(w.l.key, w.l.party); return <Pulse key={w.l.key} from={w.from} to={w.to} className={cn(c.bg, c.text)} seconds={0.9} delay={1 + i * 0.35} every={3.6} />; })}
 
         <ul aria-label="What we were shown" className="absolute inset-y-0 left-0" style={{ width: `${COL.itemEnd}%` }}>
           {items.map((e, i) => { const s = look(e, sim, data), K = EVIDENCE_ICON[e.kind]; return (
@@ -59,7 +57,7 @@ export function ProofFlow({ bench, sim, held, toggle, onLogCall, data }: Props) 
             </li>); })}
           {slot && (
             <li className="absolute inset-x-0 -translate-y-1/2" style={{ top: `${itemY(rows - 1)}%` }}>
-              <button disabled={!onLogCall} onClick={onLogCall} className="flex w-full items-center gap-2 rounded-xl border-2 border-dashed border-phone bg-phone-soft px-1.5 py-1.5 text-left transition-transform enabled:hover:scale-[1.03] @min-[660px]:gap-3 @min-[660px]:px-3 @min-[660px]:py-2"><PhoneCall size={18} className="animate-pulse text-phone @max-[660px]:hidden" /><span className="min-w-0 leading-4"><span className="block font-medium @max-[660px]:text-xs">No call yet</span><span className="block text-xs leading-4 text-phone @max-[400px]:text-[11px] @max-[400px]:tracking-tight"><Unbroken>{phone(slot.value)}</Unbroken></span></span></button>
+              <button disabled={!onLogCall} onClick={onLogCall} className="flex w-full items-center gap-2 rounded-xl border border-dashed border-accent-ink bg-accent-soft px-1.5 py-1.5 text-left @min-[660px]:gap-3 @min-[660px]:px-3 @min-[660px]:py-2"><PhoneCall size={18} className="text-accent-ink @max-[660px]:hidden" /><span className="min-w-0 leading-4"><span className="block font-medium @max-[660px]:text-xs">No call yet</span><span className="block text-xs leading-4 text-accent-ink @max-[400px]:text-[11px] @max-[400px]:tracking-tight"><Unbroken>{phone(slot.value)}</Unbroken></span></span></button>
             </li>
           )}
         </ul>
@@ -67,7 +65,7 @@ export function ProofFlow({ bench, sim, held, toggle, onLogCall, data }: Props) 
         <ul aria-label="Who could have faked it" className="absolute inset-y-0" style={{ left: `${COL.partyStart}%`, width: `${COL.partyEnd - COL.partyStart}%` }}>
           {lanes.map((l, i) => { const p = PARTY[partyKind(l.party)], on = held.includes(l.key); return (
             <li key={l.key} className="absolute inset-x-0 -translate-y-1/2" style={{ top: `${laneY(i)}%` }}>
-              <button aria-pressed={on} aria-label={`What if the thief had this: ${inLine(l.name)}`} onClick={() => toggle(l.key)} className={cn("group flex min-h-12 w-full items-center gap-2 rounded-2xl border bg-surface p-1.5 text-left transition-all hover:scale-[1.02] @min-[660px]:gap-3 @min-[660px]:p-2", on ? "border-risk bg-risk-soft" : "border-line-strong")}>
+              <button aria-pressed={on} aria-label={`What if the thief had this: ${inLine(l.name)}`} onClick={() => toggle(l.key)} className={cn("group flex min-h-12 w-full items-center gap-2 rounded-2xl border bg-surface p-1.5 text-left transition-colors hover:border-ink-3 @min-[660px]:gap-3 @min-[660px]:p-2", on ? "border-risk bg-risk-soft" : "border-line-strong")}>
                 <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl transition-colors @max-[660px]:hidden", on ? "bg-risk text-surface" : cn(p.soft, p.text))}>{on ? <HatGlasses size={18} /> : <p.icon size={18} />}</span>
                 <span className="min-w-0 leading-4"><span className="line-clamp-3 font-medium @max-[660px]:text-xs"><Unbroken>{l.name.split(",")[0]}</Unbroken></span><span className={cn("block text-xs leading-4 @max-[660px]:hidden", on ? "text-risk" : "text-ink-3")}>{on ? "The thief has this" : l.asking ? "Sent this request" : l.trusted ? "We already trust it" : l.kindLabel}</span></span>
               </button>

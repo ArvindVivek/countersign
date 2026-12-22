@@ -62,7 +62,6 @@ export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
   return (
     <MotionConfig reducedMotion="user">
       <div role="status" className="card relative flex items-center gap-x-6 gap-y-4 overflow-hidden p-5 max-sm:flex-col max-sm:items-start md:px-6">
-        <i aria-hidden className={cn("pointer-events-none absolute -top-24 -left-20 size-72 rounded-full opacity-[0.16] blur-3xl transition-colors duration-500", GLOW[view.tone])} />
         <Seal halves={halves} tone={view.tone}>
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={view.title} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="block"><view.icon size={26} /></motion.span>
@@ -81,7 +80,6 @@ export function RulingCard({ data, what }: { data: BenchCase; what: WhatIf }) {
     </MotionConfig>
   );
 }
-const GLOW: Record<Tone, string> = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", risk: "bg-risk", idle: "bg-ink-3" };
 
 const Need = ({ done, risk, no, icon: Icon = Check, children }: { done: boolean; risk: boolean; no?: boolean; icon?: typeof Check; children: ReactNode }) => (
   <li className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium", done ? (risk ? "border-risk/40 text-risk" : "border-ok/40 text-ok") : no ? "border-bad/40 text-bad" : "border-dashed border-line-strong text-ink-2")}>

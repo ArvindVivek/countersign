@@ -27,30 +27,29 @@
   --c-warn-soft: #f9f0da;
   --c-bad: #b0271f;
   --c-bad-soft: #fbe9e7;
-  --c-risk: #a1430c;
-  --c-risk-soft: #fbece1;
-  /* Party kinds. The same four hues everywhere; never reused for status. */
-  --c-mailbox: #3b62ab;
-  --c-mailbox-soft: #e8eefa;
-  --c-phone: #007d6a;
-  --c-phone-soft: #e0f3ef;
-  --c-portal: #66731f;
-  --c-portal-soft: #f0f4e0;
-  --c-employee: #a4466a;
-  --c-employee-soft: #f9eaf0;
-  /* The four AI agents. Each keeps its color everywhere. */
-  --c-reader: #0f7391;
-  --c-investigator: #6d4ac4;
-  --c-planner: #a53a97;
-  --c-reporter: #4a5bc0;
+  --c-risk: #b0271f;
+  --c-risk-soft: #fbe9e7;
+  /* Party kinds and agents. In the app they are told apart by icon and name; the public site gives them colors, below. */
+  --c-mailbox: #474e59;
+  --c-mailbox-soft: #eceef2;
+  --c-phone: #474e59;
+  --c-phone-soft: #eceef2;
+  --c-portal: #474e59;
+  --c-portal-soft: #eceef2;
+  --c-employee: #474e59;
+  --c-employee-soft: #eceef2;
+  --c-reader: #2c4fb5;
+  --c-investigator: #2c4fb5;
+  --c-planner: #2c4fb5;
+  --c-reporter: #2c4fb5;
   /* Glass: what shows through, the lit top edge, and the shade under it. */
   --c-glass: rgb(255 255 255 / 0.72);
   --c-sheen: rgb(255 255 255 / 0.9);
   --c-card-top: #ffffff;
-  --c-card: #fdfdfe;
-  --c-shade: rgb(20 28 44 / 0.07);
-  --c-aura-1: rgb(98 134 255 / 0.2);
-  --c-aura-2: rgb(70 200 170 / 0.15);
+  --c-card: #ffffff;
+  --c-shade: rgb(20 28 44 / 0.05);
+  --c-aura-1: transparent;
+  --c-aura-2: transparent;
 }
 
 [data-theme="dark"] {
@@ -78,8 +77,31 @@
   --c-warn-soft: #292110;
   --c-bad: #f78f86;
   --c-bad-soft: #301917;
-  --c-risk: #f5a26c;
-  --c-risk-soft: #301e13;
+  --c-risk: #f78f86;
+  --c-risk-soft: #301917;
+  --c-mailbox: #aeb5c0;
+  --c-mailbox-soft: #1c2026;
+  --c-phone: #aeb5c0;
+  --c-phone-soft: #1c2026;
+  --c-portal: #aeb5c0;
+  --c-portal-soft: #1c2026;
+  --c-employee: #aeb5c0;
+  --c-employee-soft: #1c2026;
+  --c-reader: #9ab5ff;
+  --c-investigator: #9ab5ff;
+  --c-planner: #9ab5ff;
+  --c-reporter: #9ab5ff;
+  --c-glass: rgb(22 25 31 / 0.62);
+  --c-sheen: rgb(255 255 255 / 0.07);
+  --c-card-top: #101317;
+  --c-card: #101317;
+  --c-shade: rgb(0 0 0 / 0.25);
+  --c-aura-1: transparent;
+  --c-aura-2: transparent;
+}
+
+/* The public site is a poster, not a tool: parties and agents get their own colors there, and the panels catch light. */
+[data-theme="dark"][data-site] {
   --c-mailbox: #85a9f2;
   --c-mailbox-soft: #162036;
   --c-phone: #4cc4aa;
@@ -92,7 +114,8 @@
   --c-investigator: #b69cff;
   --c-planner: #f08fe4;
   --c-reporter: #96a4ff;
-  --c-glass: rgb(22 25 31 / 0.62);
+  --c-risk: #f5a26c;
+  --c-risk-soft: #301e13;
   --c-sheen: rgb(255 255 255 / 0.07);
   --c-card-top: #15181d;
   --c-card: #101317;
@@ -176,10 +199,8 @@
   --animate-pulse: pulse 1.6s ease-in-out infinite;
   --animate-ring: ring 1.5s ease-out infinite;
   --animate-orbit: spin 3.2s linear infinite;
-  --animate-shake: shake 420ms ease-in-out;
   --animate-wave: wave 900ms ease-in-out infinite;
   --animate-scan: scan 2.2s ease-in-out infinite;
-  --animate-drift: drift 7s ease-in-out infinite;
 
   @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
   @keyframes fade { from { opacity: 0; } }
@@ -187,10 +208,8 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { opacity: 0.5; } }
   @keyframes ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
-  @keyframes shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
   @keyframes wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
   @keyframes scan { 0% { top: 0; opacity: 0; } 12%, 88% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
-  @keyframes drift { 50% { transform: translateY(-7px); } }
 }
 
 @layer base {
@@ -218,15 +237,19 @@
 
 @utility num { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 0.93em; letter-spacing: -0.01em; }
 /* A raised piece: lit along the top edge, resting on a soft shade. */
-@utility card { background: linear-gradient(180deg, var(--c-card-top), var(--c-card) 60%); border: 1px solid var(--c-line); border-radius: var(--radius-xl); box-shadow: inset 0 1px 0 var(--c-sheen), 0 1px 2px var(--c-shade), 0 8px 24px -12px var(--c-shade); }
+@utility card { background: linear-gradient(180deg, var(--c-card-top), var(--c-card) 60%); border: 1px solid var(--c-line); border-radius: var(--radius-xl); box-shadow: inset 0 1px 0 var(--c-sheen), 0 1px 2px var(--c-shade); }
 /* A card people can press. */
-@utility card-press { transition: border-color 140ms, transform 200ms cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 200ms; &:hover { border-color: var(--c-line-strong); transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--c-sheen), 0 18px 36px -18px var(--c-shade); } }
+@utility card-press { transition: border-color 140ms; &:hover { border-color: var(--c-line-strong); } }
 /* Frosted glass, only for things that float over something. */
 @utility glass { background: var(--c-glass); backdrop-filter: blur(22px) saturate(170%); border: 1px solid var(--c-line-strong); box-shadow: inset 0 1px 0 var(--c-sheen), 0 12px 40px -12px var(--c-shade); }
 /* Soft light behind the panels, so the glass has something to bend. */
 @utility aura { background: radial-gradient(900px 520px at 8% -8%, var(--c-aura-1), transparent 70%), radial-gradient(900px 560px at 92% 108%, var(--c-aura-2), transparent 70%), var(--c-canvas); }
 @utility dots { background-image: radial-gradient(var(--c-line-strong) 1px, transparent 1px); background-size: 22px 22px; }
 @utility quiet-scroll { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
+
+/* The part of the page the guide is talking about. */
+[data-tour-on] { outline: 2px solid var(--c-accent-ink); outline-offset: 10px; border-radius: var(--radius-lg); scroll-margin: 84px 0 24px; }
+@media (width < 640px) { [data-tour-on] { scroll-margin-top: 136px; } }
 
 @media (prefers-reduced-motion: reduce) {
   /* One pass only: an endless spinner at 1ms a turn would flicker. */

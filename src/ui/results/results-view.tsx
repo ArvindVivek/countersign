@@ -32,7 +32,6 @@ export function ResultsView({ data }: { data: BenchView }) {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {data.arms.map((a) => { const ours = a.id === "countersign", lost = a.lostCents / most, paid = a.honestBills ? a.honestPaid / a.honestBills : 0; return (
           <section key={a.id} aria-label={a.name} className={cn("card relative overflow-hidden p-5", ours && "border-ok/40")}>
-            {ours && <i aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-ok opacity-[0.15] blur-3xl" />}
             <h3 className="relative text-base font-semibold">{a.name}</h3>
             <p className="relative text-ink-3">{IN_SHORT[a.id] ?? a.what}</p>
             <p className={cn("relative mt-4 text-3xl font-semibold tracking-tight tabular-nums", ours ? "text-ok" : "text-risk")}>{dollars(a.lostCents)}<span className="ml-2 text-sm font-normal tracking-normal text-ink-3">lost to fraud</span></p>

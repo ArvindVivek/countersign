@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 /** The site is always dark: the glass needs it. */
 export default function Home() {
   return (
-    <div data-theme="dark" className="relative overflow-clip bg-canvas text-ink">
+    <div data-theme="dark" data-site className="relative overflow-clip bg-canvas text-ink">
       <i aria-hidden className="absolute -top-[300px] right-[-12%] size-[900px] rounded-full bg-mailbox opacity-[0.13] blur-[140px]" />
       <i aria-hidden className="absolute top-[260px] left-[-18%] size-[700px] rounded-full bg-phone opacity-[0.08] blur-[140px]" />
       <SiteHeader />

@@ -10,7 +10,7 @@ import { useNow } from "@/ui/shell/context";
 /** Two letters on a color of the vendor's own, so a row is found by eye. */
 export function Monogram({ name, size = 40 }: { name: string; size?: number }) {
   const hue = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
-  return <span aria-hidden className="grid shrink-0 place-items-center rounded-lg font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.34, background: `linear-gradient(145deg, oklch(0.56 0.09 ${hue}), oklch(0.36 0.07 ${(hue + 40) % 360}))` }}>{initials(name)}</span>;
+  return <span aria-hidden className="grid shrink-0 place-items-center rounded-lg font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.34, background: `oklch(0.42 0.035 ${hue})` }}>{initials(name)}</span>;
 }
 
 export function VendorList({ rows }: { rows: VendorRow[] }) {
