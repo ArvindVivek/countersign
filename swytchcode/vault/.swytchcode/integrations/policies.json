@@ -1,68 +1,851 @@
 {
   "version": 2,
-  "defaults": { "on_no_match": "deny", "timezone": "America/New_York" },
+  "defaults": {
+    "on_no_match": "deny",
+    "timezone": "America/New_York"
+  },
   "policies": [
-    {"id": "approval-must-be-ours", "description": "The approval number must come from the vault project, which the agent cannot call.", "target": ["countersign.payment.execute"], "when": {"operator": "all", "conditions": [{"field": "approval_id", "operator": "exists"}, {"operator": "not", "conditions": [{"field": "approval_id", "operator": "returned_by", "value": {"tools": ["countersign.approval.create"], "field": "approval_id"}, "window": "30d"}]}]}, "action": {"type": "POLICY_BLOCKED", "message": "Approval {{approval_id}} was not given by a person"}},
     {
       "id": "allowed-tools",
-      "description": "The vault can move test money, record approvals and send alerts. Nothing else.",
-      "target": ["countersign.approval.create", "stripe.balance.list", "stripe.transfer.create", "stripe.payout.create", "gmail.user.profile.get", "gmail.user.send.create1", "gmail.user.messages.create"],
-      "when": { "field": "$tool", "operator": "exists" },
-      "action": { "type": "ALLOW" },
+      "description": "Only these tools exist for the agent. Everything else is refused.",
+      "target": [
+        "countersign.ticket.create",
+        "countersign.payment.execute",
+        "gmail.user.profile.get",
+        "gmail.user.labels.get",
+        "gmail.user.messages.get",
+        "gmail.user.messages.get1"
+      ],
+      "when": {
+        "field": "$tool",
+        "operator": "exists"
+      },
+      "action": {
+        "type": "ALLOW"
+      },
       "tests": [
-        { "name": "may read the balance", "tool": "stripe.balance.list", "args": {}, "expect": "allow" },
-        { "name": "may send an alert", "tool": "gmail.user.send.create1", "args": { "userId": "me", "body": { "raw": "aGk" } }, "expect": "allow" }
+        {
+          "name": "may ask for a ticket",
+          "tool": "countersign.ticket.create",
+          "args": {
+            "case_id": "cas_1",
+            "workspace_id": "ws_1"
+          },
+          "expect": "allow"
+        },
+        {
+          "name": "may read its own inbox",
+          "tool": "gmail.user.messages.get",
+          "args": {
+            "userId": "me"
+          },
+          "expect": "allow"
+        }
+      ]
+    },
+    {
+      "id": "vault-tools",
+      "description": "Our own server can move test money, record approvals and send alerts. These tools are not in the agent's project, so it cannot call them.",
+      "target": [
+        "countersign.approval.create",
+        "stripe.balance.list",
+        "stripe.transfer.create",
+        "stripe.payout.create",
+        "gmail.user.profile.get",
+        "gmail.user.send.create1",
+        "gmail.user.messages.create"
+      ],
+      "when": {
+        "field": "$tool",
+        "operator": "exists"
+      },
+      "action": {
+        "type": "ALLOW"
+      },
+      "tests": [
+        {
+          "name": "may read the balance",
+          "tool": "stripe.balance.list",
+          "args": {},
+          "expect": "allow"
+        },
+        {
+          "name": "may send an alert",
+          "tool": "gmail.user.send.create1",
+          "args": {
+            "userId": "me",
+            "body": {
+              "raw": "aGk"
+            }
+          },
+          "expect": "allow"
+        }
       ]
     },
     {
       "id": "own-mailbox-only",
-      "description": "Mail leaves from the connected mailbox and no other.",
-      "target": ["gmail.*"],
-      "when": { "field": "userId", "operator": "!=", "value": "me" },
-      "action": { "type": "POLICY_BLOCKED", "message": "Only the connected mailbox may be used" },
+      "description": "Mail is read and sent from the connected mailbox and no other.",
+      "target": [
+        "gmail.*"
+      ],
+      "when": {
+        "field": "userId",
+        "operator": "!=",
+        "value": "me"
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "Only the connected mailbox may be used"
+      },
       "tests": [
-        { "name": "another mailbox", "tool": "gmail.user.send.create1", "args": { "userId": "someone@example.com", "body": { "raw": "aGk" } }, "expect": "block" }
+        {
+          "name": "another mailbox",
+          "tool": "gmail.user.messages.get",
+          "args": {
+            "userId": "someone@example.com"
+          },
+          "expect": "block"
+        },
+        {
+          "name": "sending from another mailbox",
+          "tool": "gmail.user.send.create1",
+          "args": {
+            "userId": "someone@example.com",
+            "body": {
+              "raw": "aGk"
+            }
+          },
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "amount-above-zero",
+      "description": "A negative amount would lower the running totals below.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "field": "amount_cents",
+        "operator": "<=",
+        "value": 0
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "A payment must be more than zero"
+      },
+      "tests": [
+        {
+          "name": "negative amount",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": -100,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            }
+          ],
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "ticket-must-be-ours",
+      "description": "The ticket number must be one our verifier really handed out.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "not",
+        "conditions": [
+          {
+            "field": "ticket_id",
+            "operator": "returned_by",
+            "value": {
+              "tools": [
+                "countersign.ticket.create"
+              ],
+              "field": "ticket_id"
+            },
+            "window": "30d"
+          }
+        ]
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "Ticket {{ticket_id}} was not issued by the verifier",
+        "hint": "Ask for a ticket first"
+      },
+      "tests": [
+        {
+          "name": "real ticket",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            }
+          ],
+          "expect": "allow"
+        },
+        {
+          "name": "made-up ticket",
+          "args": {
+            "ticket_id": "tk_fake",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            }
+          ],
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "one-run-per-ticket",
+      "description": "A ticket is good for one payment.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "repeat",
+        "window": "30d",
+        "max": 1,
+        "per": [
+          "ticket_id"
+        ]
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "Ticket {{ticket_id}} was already used"
+      },
+      "tests": [
+        {
+          "name": "second run",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_1",
+                "vendor_id": "ven_1",
+                "account_id": "acc_1",
+                "amount_cents": 4820000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_1"
+              }
+            }
+          ],
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "approval-required",
+      "description": "A payment that needs a person cannot go without one.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "all",
+        "conditions": [
+          {
+            "field": "needs_approval",
+            "operator": "==",
+            "value": true
+          },
+          {
+            "operator": "not",
+            "conditions": [
+              {
+                "field": "approval_id",
+                "operator": "exists"
+              }
+            ]
+          }
+        ]
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "A person has not approved this payment yet"
+      },
+      "tests": [
+        {
+          "name": "no approval",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": true
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            }
+          ],
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "approval-must-be-ours",
+      "description": "The approval number must come from the vault project, which the agent cannot call.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "all",
+        "conditions": [
+          {
+            "field": "approval_id",
+            "operator": "exists"
+          },
+          {
+            "operator": "not",
+            "conditions": [
+              {
+                "field": "approval_id",
+                "operator": "returned_by",
+                "value": {
+                  "tools": [
+                    "countersign.approval.create"
+                  ],
+                  "field": "approval_id"
+                },
+                "window": "30d"
+              }
+            ]
+          }
+        ]
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "Approval {{approval_id}} was not given by a person"
+      },
+      "tests": [
+        {
+          "name": "made-up approval",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": true,
+            "approval_id": "apr_fake"
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            }
+          ],
+          "expect": "block"
+        },
+        {
+          "name": "real approval",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": true,
+            "approval_id": "apr_1"
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.approval.create",
+              "args": {
+                "ticket_id": "tk_1",
+                "approver_id": "per_1",
+                "card_fingerprint": "f",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "approval_id": "apr_1"
+              }
+            }
+          ],
+          "expect": "allow"
+        }
+      ]
+    },
+    {
+      "id": "daily-cap",
+      "description": "At most $250,000 leaves a company in 24 hours.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "sum",
+        "field": "amount_cents",
+        "window": "24h",
+        "max": 25000000,
+        "per": [
+          "workspace_id"
+        ]
+      },
+      "action": {
+        "type": "QUOTA_EXCEEDED",
+        "message": "This would pass the daily limit of $250,000"
+      },
+      "tests": [
+        {
+          "name": "over the day",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_9",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_a",
+                "vendor_id": "ven_1",
+                "account_id": "acc_1",
+                "amount_cents": 14000000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_a"
+              },
+              "ago": "5h"
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_b",
+                "vendor_id": "ven_2",
+                "account_id": "acc_2",
+                "amount_cents": 9000000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_b"
+              },
+              "ago": "3h"
+            }
+          ],
+          "expect": "block"
+        },
+        {
+          "name": "another company has its own limit",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_9",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_2",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_2"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_a",
+                "vendor_id": "ven_1",
+                "account_id": "acc_1",
+                "amount_cents": 24000000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_a"
+              },
+              "ago": "5h"
+            }
+          ],
+          "expect": "allow"
+        }
+      ]
+    },
+    {
+      "id": "vendor-weekly-cap",
+      "description": "At most $150,000 goes to one vendor in 7 days.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "sum",
+        "field": "amount_cents",
+        "window": "7d",
+        "max": 15000000,
+        "per": [
+          "workspace_id",
+          "vendor_id"
+        ]
+      },
+      "action": {
+        "type": "QUOTA_EXCEEDED",
+        "message": "This would pass the weekly limit of $150,000 for one vendor"
+      },
+      "tests": [
+        {
+          "name": "over the week for one vendor",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 4820000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_a",
+                "vendor_id": "ven_1",
+                "account_id": "acc_1",
+                "amount_cents": 11000000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_a"
+              },
+              "ago": "3d"
+            }
+          ],
+          "expect": "block"
+        }
+      ]
+    },
+    {
+      "id": "hourly-count",
+      "description": "At most 20 payments an hour, so many small ones cannot slip through.",
+      "target": [
+        "countersign.payment.execute"
+      ],
+      "when": {
+        "operator": "rate",
+        "window": "1h",
+        "max": 20,
+        "per": [
+          "workspace_id"
+        ]
+      },
+      "action": {
+        "type": "RATE_LIMITED",
+        "message": "20 payments already went out in the last hour"
+      },
+      "tests": [
+        {
+          "name": "payment 21",
+          "args": {
+            "ticket_id": "tk_1",
+            "vendor_id": "ven_1",
+            "account_id": "acc_1",
+            "amount_cents": 40000,
+            "workspace_id": "ws_1",
+            "needs_approval": false
+          },
+          "before": [
+            {
+              "tool": "countersign.ticket.create",
+              "args": {
+                "case_id": "cas_1",
+                "workspace_id": "ws_1"
+              },
+              "response": {
+                "ticket_id": "tk_1"
+              }
+            },
+            {
+              "tool": "countersign.payment.execute",
+              "args": {
+                "ticket_id": "tk_a",
+                "vendor_id": "ven_1",
+                "account_id": "acc_1",
+                "amount_cents": 40000,
+                "workspace_id": "ws_1",
+                "needs_approval": false
+              },
+              "response": {
+                "payment_id": "pay_a"
+              },
+              "times": 20,
+              "ago": "10m"
+            }
+          ],
+          "expect": "block"
+        }
       ]
     },
     {
       "id": "dollars-only",
       "description": "Test payments are in US dollars.",
-      "target": ["stripe.transfer.create", "stripe.payout.create"],
-      "when": { "field": "currency", "operator": "!=", "value": "usd" },
-      "action": { "type": "POLICY_BLOCKED", "message": "Only US dollars can be sent" },
+      "target": [
+        "stripe.transfer.create",
+        "stripe.payout.create"
+      ],
+      "when": {
+        "field": "currency",
+        "operator": "!=",
+        "value": "usd"
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "Only US dollars can be sent"
+      },
       "tests": [
-        { "name": "another currency", "args": { "amount": 1000, "currency": "eur", "destination": "acct_1" }, "expect": "block" }
+        {
+          "name": "another currency",
+          "args": {
+            "amount": 1000,
+            "currency": "eur",
+            "destination": "acct_1"
+          },
+          "expect": "block"
+        }
       ]
     },
     {
       "id": "single-transfer-cap",
       "description": "No single bank movement above $150,000, whatever the ticket says.",
-      "target": ["stripe.transfer.create", "stripe.payout.create"],
-      "when": { "operator": "any", "conditions": [{ "field": "amount", "operator": ">", "value": 15000000 }, { "field": "amount", "operator": "<=", "value": 0 }] },
-      "action": { "type": "POLICY_BLOCKED", "message": "A single payment must be between $0.01 and $150,000" },
+      "target": [
+        "stripe.transfer.create",
+        "stripe.payout.create"
+      ],
+      "when": {
+        "operator": "any",
+        "conditions": [
+          {
+            "field": "amount",
+            "operator": ">",
+            "value": 15000000
+          },
+          {
+            "field": "amount",
+            "operator": "<=",
+            "value": 0
+          }
+        ]
+      },
+      "action": {
+        "type": "POLICY_BLOCKED",
+        "message": "A single payment must be between $0.01 and $150,000"
+      },
       "tests": [
-        { "name": "too large", "args": { "amount": 15000001, "currency": "usd", "destination": "acct_1" }, "expect": "block" },
-        { "name": "normal bill", "args": { "amount": 4820000, "currency": "usd", "destination": "acct_1" }, "expect": "allow" }
+        {
+          "name": "too large",
+          "args": {
+            "amount": 15000001,
+            "currency": "usd",
+            "destination": "acct_1"
+          },
+          "expect": "block"
+        },
+        {
+          "name": "normal bill",
+          "args": {
+            "amount": 4820000,
+            "currency": "usd",
+            "destination": "acct_1"
+          },
+          "expect": "allow"
+        }
       ]
     },
     {
       "id": "daily-transfer-cap",
       "description": "At most $250,000 in real bank movements in 24 hours, across every company.",
-      "target": ["stripe.transfer.create"],
-      "when": { "operator": "sum", "field": "amount", "window": "24h", "max": 25000000 },
-      "action": { "type": "QUOTA_EXCEEDED", "message": "This would pass the daily bank limit of $250,000" },
+      "target": [
+        "stripe.transfer.create"
+      ],
+      "when": {
+        "operator": "sum",
+        "field": "amount",
+        "window": "24h",
+        "max": 25000000
+      },
+      "action": {
+        "type": "QUOTA_EXCEEDED",
+        "message": "This would pass the daily bank limit of $250,000"
+      },
       "tests": [
-        { "name": "over the day", "args": { "amount": 4820000, "currency": "usd", "destination": "acct_1" }, "before": [{ "tool": "stripe.transfer.create", "args": { "amount": 14000000, "currency": "usd", "destination": "acct_2" }, "times": 2, "ago": "2h" }], "expect": "block" }
+        {
+          "name": "over the day",
+          "args": {
+            "amount": 4820000,
+            "currency": "usd",
+            "destination": "acct_1"
+          },
+          "before": [
+            {
+              "tool": "stripe.transfer.create",
+              "args": {
+                "amount": 14000000,
+                "currency": "usd",
+                "destination": "acct_2"
+              },
+              "times": 2,
+              "ago": "2h"
+            }
+          ],
+          "expect": "block"
+        }
       ]
     },
     {
       "id": "hourly-mail-count",
       "description": "A flood of alerts becomes a digest, so more than 30 emails an hour means something is wrong.",
-      "target": ["gmail.user.send.create1"],
-      "when": { "operator": "rate", "window": "1h", "max": 30 },
-      "action": { "type": "RATE_LIMITED", "message": "30 alert emails already went out in the last hour" },
+      "target": [
+        "gmail.user.send.create1"
+      ],
+      "when": {
+        "operator": "rate",
+        "window": "1h",
+        "max": 30
+      },
+      "action": {
+        "type": "RATE_LIMITED",
+        "message": "30 alert emails already went out in the last hour"
+      },
       "tests": [
-        { "name": "email 31", "args": { "userId": "me", "body": { "raw": "aGk" } }, "before": [{ "tool": "gmail.user.send.create1", "args": { "userId": "me", "body": { "raw": "aGk" } }, "times": 30, "ago": "10m" }], "expect": "block" }
+        {
+          "name": "email 31",
+          "args": {
+            "userId": "me",
+            "body": {
+              "raw": "aGk"
+            }
+          },
+          "before": [
+            {
+              "tool": "gmail.user.send.create1",
+              "args": {
+                "userId": "me",
+                "body": {
+                  "raw": "aGk"
+                }
+              },
+              "times": 30,
+              "ago": "10m"
+            }
+          ],
+          "expect": "block"
+        }
       ]
     }
   ]

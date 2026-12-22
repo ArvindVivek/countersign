@@ -4,7 +4,7 @@ import { POST as approvalRoute } from "@/app/api/vault/approval/route";
 import { POST as executeRoute } from "@/app/api/vault/execute/route";
 import { POST as ticketRoute } from "@/app/api/vault/ticket/route";
 import { evaluatePolicies, type PastCall } from "@/core/policy";
-import { readPolicies } from "./local";
+import { readPolicies, toolsOf } from "./local";
 import { setSwyRunner, type SwyInput, type SwyProject } from "./swy";
 
 /** Test helpers only. Gives each file a clean database and a company to work in. */
@@ -29,7 +29,7 @@ export function fakeSwytchcode(): FakeWorld {
     if (world.down) return { error: refusal(tool, "network", "network_error"), cause: 4 };
     world.calls.push({ project, tool, input });
     const file = readPolicies(project);
-    if (!file.policies.find((p) => p.id === "allowed-tools")!.target.includes(tool)) return { error: refusal(tool, "not configured", "not_found"), cause: 2 };
+    if (!toolsOf(project).includes(tool)) return { error: refusal(tool, "not configured", "not_found"), cause: 2 };
     if (tool === "stripe.transfer.create" && world.stripeLost === "silent") return { error: refusal(tool, "timed out", "network_error"), cause: 4 };
     if (tool === "stripe.transfer.create" && world.stripeCapped) return { error: refusal(tool, 'blocked by policy "daily-transfer-cap": This would pass the daily bank limit of $250,000', "policy_denied"), cause: 6 };
     const args = { ...input } as Record<string, unknown>, now = new Date().toISOString();

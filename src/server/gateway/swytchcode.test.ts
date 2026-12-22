@@ -37,9 +37,12 @@ describe("policy files", () => {
     const tools = Object.keys(JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode/agent/.swytchcode/tooling.json"), "utf8")).tools);
     expect(tools.sort()).toEqual(["countersign.payment.execute", "countersign.ticket.create", "gmail.user.labels.get", "gmail.user.messages.get", "gmail.user.messages.get1", "gmail.user.profile.get"]);
   });
-  it("both projects carry the same approval rule, or Swytchcode would not remember approvals across them", () => {
-    const rule = (p: "agent" | "vault") => { const x = readPolicies(p).policies.find((r) => r.id === "approval-must-be-ours")!; return { target: x.target, when: x.when, action: x.action }; };
-    expect(rule("agent")).toEqual(rule("vault"));
+  // Swytchcode checks every call against one signed rule set per workspace. When the two files differed, a hosted server ran
+  // the vault under the agent's rules and every bank call was refused.
+  it("both projects carry the same rules and name the same workspace", () => {
+    const workspace = (p: string) => (JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode", p, ".swytchcode", "tooling.json"), "utf8")) as { workspace: string }).workspace;
+    expect(readPolicies("agent")).toEqual(readPolicies("vault"));
+    expect(workspace("agent")).toBe(workspace("vault"));
   });
 });
 
@@ -231,14 +234,7 @@ describe("inbox", () => {
   });
 });
 
-describe("two Swytchcode projects on one hosted server", () => {
-  // Calls are checked against one signed rule set per workspace. When both projects named the same one, a hosted server
-  // ran the vault under the agent's rules and every bank call was refused.
-  it("names a different workspace for each project", () => {
-    const workspace = (p: string) => (JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode", p, ".swytchcode", "tooling.json"), "utf8")) as { workspace: string }).workspace;
-    expect(workspace("agent")).toBeTruthy();
-    expect(workspace("agent")).not.toBe(workspace("vault"));
-  });
+describe("a missing rules file", () => {
   it("refuses to run without a rules file, because Swytchcode would then allow everything", () => {
     expect(() => projectDir("agent", "/nowhere")).toThrow(/rules for "agent" are missing/);
   });

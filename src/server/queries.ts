@@ -443,7 +443,7 @@ export async function getJournal(ws: string, limit = 200): Promise<JournalView> 
 
 /** Plain names for the rules in the Swytchcode files. A rule without one here still shows, under its own description. */
 const POLICY_TITLES: Record<string, string> = {
-  "allowed-tools": "Only listed tools", "own-mailbox-only": "One mailbox only", "amount-above-zero": "Amounts must be above zero", "ticket-must-be-ours": "The ticket must be real",
+  "allowed-tools": "Only listed tools", "vault-tools": "What only our server may use", "own-mailbox-only": "One mailbox only", "amount-above-zero": "Amounts must be above zero", "ticket-must-be-ours": "The ticket must be real",
   "one-run-per-ticket": "One payment per ticket", "approval-required": "A person must approve first", "daily-cap": "Daily limit", "vendor-weekly-cap": "Weekly limit per vendor",
   "hourly-count": "Hourly payment count", "dollars-only": "US dollars only", "single-transfer-cap": "Limit on one transfer", "daily-transfer-cap": "Daily bank limit", "hourly-mail-count": "Hourly alert count",
 };
@@ -459,28 +459,28 @@ const VERIFIER_RULES: { ids: string[]; title: string; plain: string; rule: unkno
   { ids: ["frozen", "alarm_down"], title: "Everything stops when something is wrong", plain: "Ten blocked calls in ten minutes stop all payments until a person looks. If an alert cannot be sent, no new payment starts.", rule: { freezeAfter: { blocked: 10, minutes: 10 }, alertsMustWork: true } },
 ];
 
-async function policyFile(project: "agent" | "vault"): Promise<{ id: string; description?: string }[]> {
-  // Spelled out in full so the build can see which files to ship.
-  const file = project === "agent" ? path.join(process.cwd(), "swytchcode/agent/.swytchcode/integrations/policies.json") : path.join(process.cwd(), "swytchcode/vault/.swytchcode/integrations/policies.json");
-  try { return (JSON.parse(await readFile(file, "utf8")) as { policies: { id: string; description?: string }[] }).policies; }
-  catch (e) { console.error(`[rules] could not read the ${project} policy file`, e); return []; }
+interface FileRule { id: string; description?: string; target: string[] }
+/** Both projects carry the same rules (a test checks it), so one file is enough here. */
+async function policyFile(): Promise<FileRule[]> {
+  try { return (JSON.parse(await readFile(path.join(process.cwd(), "swytchcode/agent/.swytchcode/integrations/policies.json"), "utf8")) as { policies: FileRule[] }).policies; }
+  catch (e) { console.error("[rules] could not read the policy file", e); return []; }
 }
+/** Rules about tools only our own server has. */
+const bankSide = (p: FileRule) => p.target.every((x) => x.startsWith("stripe.") || x === "gmail.user.send.create1") || p.id === "vault-tools";
 export async function getPolicies(ws: string): Promise<PolicyView[]> {
-  const [agent, vault, blocked] = await Promise.all([
-    policyFile("agent"), policyFile("vault"),
+  const [rules, blocked] = await Promise.all([
+    policyFile(),
     (await db()).select({ ruleId: t.gateEvents.ruleId, n: count() }).from(t.gateEvents).where(and(eq(t.gateEvents.workspaceId, ws), eq(t.gateEvents.decision, "blocked"))).groupBy(t.gateEvents.ruleId),
   ]);
   const times = new Map(blocked.map((b) => [b.ruleId, Number(b.n)]));
-  const fromFile = (p: { id: string; description?: string }, project: "agent" | "vault"): PolicyView => {
+  const fromFile = (p: FileRule): PolicyView => {
     // Tests are for developers; the screen shows the rule itself.
     const rule = Object.fromEntries(Object.entries(p).filter(([k]) => k !== "tests" && k !== "description"));
-    // Both projects have an "allowed-tools" rule. Blocks recorded for the agent belong to the agent's file.
-    const shared = project === "vault" && agent.some((a) => a.id === p.id);
-    return { id: shared ? `vault:${p.id}` : p.id, title: `${POLICY_TITLES[p.id] ?? p.id}${project === "vault" ? " (bank side)" : ""}`, plain: p.description ?? "", rule: JSON.stringify(rule, null, 2), layer: "swytchcode", blockedCount: shared ? 0 : times.get(p.id) ?? 0 };
+    return { id: p.id, title: `${POLICY_TITLES[p.id] ?? p.id}${bankSide(p) ? " (bank side)" : ""}`, plain: p.description ?? "", rule: JSON.stringify(rule, null, 2), layer: "swytchcode", blockedCount: times.get(p.id) ?? 0 };
   };
   return [
-    ...agent.map((p) => fromFile(p, "agent")), ...VERIFIER_RULES.map((r): PolicyView => ({ id: r.ids[0], title: r.title, plain: r.plain, rule: JSON.stringify(r.rule, null, 2), layer: "verifier", blockedCount: r.ids.reduce((n, x) => n + (times.get(x) ?? 0), 0) })),
-    ...vault.map((p) => fromFile(p, "vault")),
+    ...rules.filter((p) => !bankSide(p)).map(fromFile), ...VERIFIER_RULES.map((r): PolicyView => ({ id: r.ids[0], title: r.title, plain: r.plain, rule: JSON.stringify(r.rule, null, 2), layer: "verifier", blockedCount: r.ids.reduce((n, x) => n + (times.get(x) ?? 0), 0) })),
+    ...rules.filter(bankSide).map(fromFile),
   ];
 }
 
