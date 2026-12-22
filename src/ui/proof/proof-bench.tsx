@@ -1,5 +1,5 @@
 "use client";
-import { Check, CircleDashed, ShieldOff, HatGlasses, PhoneCall, PhoneOff, Undo2, X } from "lucide-react";
+import { Check, ChevronRight, CircleDashed, ShieldOff, HatGlasses, PhoneCall, PhoneOff, Undo2, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Switch } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
@@ -12,6 +12,7 @@ import { Seal } from "@/ui/kit/seal";
 import { cn, dayYear, phone } from "@/ui/lib/format";
 import { EVIDENCE_ICON, PARTY, TONE_TEXT, partyKind, rulingLook, type Tone } from "@/ui/lib/meta";
 import { buildBench, headline, inLine, type Bench, type BenchCase, type Lane, type Placed } from "./lanes";
+import { ProofFlow } from "./proof-flow";
 
 const spring = { type: "spring", stiffness: 560, damping: 34, mass: 0.7 } as const;
 
@@ -35,8 +36,9 @@ export function ProofBench({ data, what, onLogCall }: { data: BenchCase; what: W
       <section aria-labelledby="bench" className="@container">
         <h2 id="bench" className="text-lg leading-6 font-semibold text-pretty">{head.lead}</h2>
         {head.rest && <p className="mt-0.5 text-ink-2">{head.rest}</p>}
-        <div className="mt-4"><Wide {...props} /><Narrow {...props} /></div>
-        <p className="mt-2.5 text-ink-3">Each column is someone who could have faked what is in it. Flip a switch to test it.</p>
+        <div className="mt-4"><ProofFlow {...props} /></div>
+        <p className="mt-2.5 text-ink-3">Press anyone in the middle to ask: what if the thief had them?</p>
+        <details className="group mt-3"><summary className="flex w-fit items-center gap-1.5 rounded-md py-1 font-medium text-ink-2 hover:text-ink max-md:min-h-10"><ChevronRight size={14} className="transition-transform group-open:rotate-90" />Every item in full</summary><div className="mt-3"><Wide {...props} /><Narrow {...props} /></div></details>
       </section>
     </MotionConfig>
   );
@@ -224,7 +226,7 @@ function Slot({ bench, sim, onLogCall }: { bench: Bench; sim: ThiefResult | null
       <p className={cn("flex items-start gap-1.5 leading-[18px]", state === "faked" ? "text-risk" : state === "no" ? "text-ok" : "text-ink")}><Icon size={14} className="mt-0.5" /><span>{text}</span></p>
       <p className="num mt-1">{phone(c.value)}</p>
       <p className="text-xs text-ink-3">On file since {dayYear(c.validFrom)}</p>
-      {state === "empty" && onLogCall && <Button size="sm" onClick={onLogCall} className="mt-2 w-full">Log the call</Button>}
+      {state === "empty" && onLogCall && <Button size="sm" onClick={onLogCall} className="mt-2 w-full">Call them</Button>}
     </Flip>
   );
 }

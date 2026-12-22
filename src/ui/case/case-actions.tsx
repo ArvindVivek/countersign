@@ -9,6 +9,7 @@ import { Button, buttonClass } from "@/ui/kit/button";
 import { Dialog, Tip } from "@/ui/kit/overlay";
 import { money } from "@/ui/lib/format";
 import { onForm, useAct } from "@/ui/lib/use-act";
+import { useLive } from "@/ui/live/stage";
 import { useShell } from "@/ui/shell/context";
 import { AddNumberDialog } from "./add-number";
 
@@ -16,6 +17,7 @@ import { AddNumberDialog } from "./add-number";
 export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: () => void }) {
   const { shell } = useShell();
   const [act, busy] = useAct();
+  const { run } = useLive();
   const [rejecting, setRejecting] = useState(false);
   const [adding, setAdding] = useState(false);
   const { row, card, payment } = data;
@@ -39,16 +41,16 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
     <div className="flex flex-wrap items-center gap-2">
       {approving ? (
         card.canApprove && card.fingerprint ? (
-          <Tip text="Approve exactly what the card shows" keys={["A"]}><Button look="primary" data-hotkey="a" busy={busy} onClick={() => act(() => approve({ caseId: row.id, cardFingerprint: card.fingerprint! }))}>{label}</Button></Tip>
+          <Tip text="Approve exactly what the card shows" keys={["A"]}><Button look="primary" data-hotkey="a" busy={busy} onClick={() => run(label, () => approve({ caseId: row.id, cardFingerprint: card.fingerprint! }))}>{label}</Button></Tip>
         ) : other && callers.has(me) ? (
           <Button look="primary" busy={busy} onClick={() => act(() => actAs(other.id))}><Avatar person={other} size={18} />Hand to {other.name} to approve</Button>
         ) : <Button look="primary" disabled>{label}</Button>
       ) : call ? (
-        <Tip text="Call the number we already trust, then record what they said" keys={["C"]}><Button look="primary" data-hotkey="c" onClick={onLogCall}><PhoneCall size={14} />Log the call</Button></Tip>
+        <Tip text="Call the number we already trust, then record what they said" keys={["C"]}><Button look="primary" data-hotkey="c" onClick={onLogCall}><PhoneCall size={14} />{shell.workspace.mode === "demo" ? "Make the call" : "Log the call"}</Button></Tip>
       ) : needsNumber ? (
         <Button look="primary" onClick={() => setAdding(true)}><PhoneCall size={14} />Add a number to call</Button>
       ) : row.status === "ready" ? (
-        <Button look="primary" busy={busy} onClick={() => act(() => runCase(row.id))}>{row.kind === "bill" ? `Release ${money(row.amountCents)}` : "Apply the change"}</Button>
+        <Button look="primary" busy={busy} onClick={() => run(row.title, () => runCase(row.id))}>{row.kind === "bill" ? `Release ${money(row.amountCents)}` : "Apply the change"}</Button>
       ) : (
         <Button busy={busy} onClick={() => act(() => runCase(row.id))}><RefreshCw size={14} />Run the checks again</Button>
       )}
@@ -67,11 +69,11 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
 export const field = "w-full rounded-lg border border-line-strong bg-raised px-3 py-2 text-ink outline-none placeholder:text-ink-3 focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 max-md:text-[16px]";
 
 export function ReceiptButtons({ paymentId }: { paymentId: string }) {
-  const [act, busy] = useAct();
+  const { run, show } = useLive(), busy = !!show;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button look="primary" busy={busy} onClick={() => act(() => receiptCheck({ paymentId, outcome: "arrived" }))}>Mark as arrived</Button>
-      <Button look="danger" disabled={busy} onClick={() => act(() => receiptCheck({ paymentId, outcome: "missing" }))}>It never arrived</Button>
+      <Button look="primary" busy={busy} onClick={() => run("Did the money arrive?", () => receiptCheck({ paymentId, outcome: "arrived" }))}>Mark as arrived</Button>
+      <Button look="danger" disabled={busy} onClick={() => run("The money never arrived", () => receiptCheck({ paymentId, outcome: "missing" }))}>It never arrived</Button>
     </div>
   );
 }

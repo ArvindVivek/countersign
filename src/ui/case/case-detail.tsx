@@ -1,24 +1,28 @@
 "use client";
-import { Maximize2, PhoneOff, TriangleAlert } from "lucide-react";
+import { Maximize2, PhoneOff, Play, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { Tabs } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
-import type { CaseView } from "@/server/contracts";
+import { traceChain } from "@/core/chain";
+import type { CaseView, LiveCall } from "@/server/contracts";
 import { ContactChain } from "@/ui/chain/contact-chain";
 import { Avatar, Mark, Section, Tile } from "@/ui/kit/bits";
+import { Button } from "@/ui/kit/button";
 import { Tip } from "@/ui/kit/overlay";
 import { cn, fullTime, money, phone, time } from "@/ui/lib/format";
 import { KIND, STATUS } from "@/ui/lib/meta";
+import { CallCard } from "@/ui/live/call";
+import { useLive } from "@/ui/live/stage";
 import { ProofBench, RulingCard, useWhatIf } from "@/ui/proof/proof-bench";
-import { useShell } from "@/ui/shell/context";
+import { useShell, type ShellData } from "@/ui/shell/context";
 import { ApprovalCard } from "./approval-card";
 import { CaseActions } from "./case-actions";
 import { LogCallDialog } from "./log-call";
 import { MessageView } from "./message";
 import { Timeline } from "./timeline";
 
-type TabId = "proof" | "email" | "card" | "contacts" | "activity";
+type TabId = "proof" | "calls" | "email" | "card" | "contacts" | "activity";
 
 export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
   const { shell } = useShell();
@@ -30,10 +34,12 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
     // Actions hand back ids; people should see and share the short number.
     if (!pane && /^\/app\/requests\/[^/]*\D/.test(location.pathname)) window.history.replaceState(null, "", `/app/requests/${row.number}`);
   }, [pane, row.number]);
+  const { replay } = useLive();
+  const calls = callsOf(data, shell);
   const canCall = !!data.callContact && !["paid", "done", "rejected", "recovering"].includes(row.status);
   const owned = data.contacts.filter((c) => data.claim.factKey.startsWith(c.ownerId));
   const tabs: { id: TabId; label: string; show: boolean }[] = [
-    { id: "proof", label: "Proof", show: !data.duplicateOf }, { id: "card", label: "Where it goes", show: !!data.card }, { id: "email", label: "Email", show: !!data.message },
+    { id: "proof", label: "Proof", show: !data.duplicateOf }, { id: "card", label: "Where it goes", show: !!data.card }, { id: "calls", label: calls.length > 1 ? "Calls" : "Call", show: calls.length > 0 }, { id: "email", label: "Email", show: !!data.message },
     { id: "contacts", label: "Contacts", show: owned.length > 0 }, { id: "activity", label: "Activity", show: true },
   ];
   const open = tabs.filter((t) => t.show);
@@ -53,7 +59,8 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
                 {row.amountCents > 0 && !row.title.includes("$") && <p className="mt-1 text-lg text-ink-2 tabular-nums">{money(row.amountCents)}</p>}
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {data.timeline.length > 2 && <Button look="quiet" onClick={() => replay(row.title, row.number)}><Play size={14} />Watch it again</Button>}
               <CaseActions data={data} onLogCall={() => setCalling(true)} />
               {pane && <Tip text="Open the full page" keys={["↵"]}><Link href={`/app/requests/${row.number}`} aria-label="Open the full page" className="grid size-9 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink"><Maximize2 size={14} /></Link></Tip>}
             </div>
@@ -72,10 +79,11 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
             <Tabs.Content value="proof"><ProofBench data={data} what={what} onLogCall={canCall ? () => setCalling(true) : undefined} /></Tabs.Content>
             {data.card && <Tabs.Content value="card"><ApprovalCard card={data.card} row={row} /></Tabs.Content>}
             {data.message && <Tabs.Content value="email"><MessageView message={data.message} /></Tabs.Content>}
+            {calls.length > 0 && <Tabs.Content value="calls" className="grid gap-4 @min-[760px]:grid-cols-2">{calls.map((c, i) => <div key={i} className="card grid place-items-center p-5 md:p-6"><CallCard call={c} /></div>)}</Tabs.Content>}
             <Tabs.Content value="contacts"><Section title={`How we know ${row.vendorName}`} note="A new contact counts only if an older one confirmed it."><ContactChain contacts={owned} callId={data.callContact?.id} /></Section></Tabs.Content>
             <Tabs.Content value="activity" className="grid gap-4">
               {data.gate.length > 0 && <Section title="Payment gateway"><GateList data={data} /></Section>}
-              <Section title="Activity"><Timeline entries={data.timeline} people={shell.people} /></Section>
+              <Section title="Activity" note={data.summary}><Timeline entries={data.timeline} people={shell.people} /></Section>
             </Tabs.Content>
           </Tabs.Root>
         </article>
@@ -84,6 +92,20 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
       <LogCallDialog key={`${row.id}-${calling}`} data={data} open={calling} onOpenChange={setCalling} />
     </div>
   );
+}
+
+/** The calls on this request, ready to read. Only a practice company has simulated ones. */
+function callsOf(data: CaseView, shell: ShellData["shell"]): LiveCall[] {
+  if (shell.workspace.mode !== "demo") return [];
+  const account = data.card?.goesTo?.account.last4 ?? data.message?.read?.accountLast4 ?? null;
+  return data.evidence.filter((e) => e.kind === "phone_call").flatMap((e) => {
+    const to = data.contacts.find((c) => c.id === e.contactId);
+    if (!to) return [];
+    return [{
+      callerName: shell.people.find((p) => p.id === e.actorId)?.name ?? "A colleague", calleeName: to.label.split(",")[0], number: to.value, vendorName: data.row.vendorName, kind: data.row.kind,
+      outcome: e.result === "nothing" ? "no_answer" as const : e.result, trusted: traceChain(to.id, data.contacts).unbroken, last4: account, amountCents: data.row.amountCents,
+    }];
+  });
 }
 
 /** One email can hold a bill and a new bank account. Each gets its own request, so each page points to the other. */
@@ -137,12 +159,11 @@ function Facts({ data, wide }: { data: CaseView; wide?: boolean }) {
         <div className="card p-4">
           <h2 className="mb-2 text-ink-3">Reasons to look harder</h2>
           <ul className="grid gap-2.5">
-            {data.signals.map((g, i) => <li key={i} className="flex gap-2"><TriangleAlert size={14} className="mt-[3px] text-warn" /><span className="min-w-0"><span className="block font-medium">{g.label}</span><span className="block text-xs break-words text-ink-2">{g.detail}</span></span></li>)}
+            {data.signals.map((g, i) => <li key={i} className="flex gap-2"><TriangleAlert size={14} className="mt-[3px] text-warn" /><span className="min-w-0"><details><summary className="font-medium hover:underline">{g.label}</summary><span className="block text-xs break-words text-ink-2">{g.detail}</span></details></span></li>)}
             {wrongNumber && <li className="flex gap-2"><PhoneOff size={14} className="mt-[3px] text-warn" /><span className="min-w-0"><span className="block font-medium">Don’t call <span className="whitespace-nowrap">{phone(data.phoneInMessage!)}</span></span><span className="block text-xs text-ink-2">The sender gave us that number.</span></span></li>}
           </ul>
         </div>
       )}
-      {data.summary && <div className="card p-4"><h2 className="mb-1.5 text-ink-3">In short</h2><p className="text-ink-2">{data.summary}</p></div>}
     </div>
   );
 }

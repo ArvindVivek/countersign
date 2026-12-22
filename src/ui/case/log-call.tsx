@@ -1,5 +1,5 @@
 "use client";
-import { Ban, Check, PhoneMissed, X } from "lucide-react";
+import { Ban, Check, PhoneCall, PhoneMissed, X } from "lucide-react";
 import { useState } from "react";
 import { actAs, logCall } from "@/app/actions";
 import type { CaseView } from "@/server/contracts";
@@ -7,14 +7,15 @@ import { Avatar } from "@/ui/kit/bits";
 import { Button } from "@/ui/kit/button";
 import { Dialog } from "@/ui/kit/overlay";
 import { dayYear, phone } from "@/ui/lib/format";
-import { onForm, useAct } from "@/ui/lib/use-act";
+import { onForm } from "@/ui/lib/use-act";
+import { useLive } from "@/ui/live/stage";
 import { useShell } from "@/ui/shell/context";
 import { field } from "./case-actions";
 
 type Outcome = "confirmed" | "denied" | "no_answer";
 const OUTCOMES: { id: Outcome; label: string; icon: typeof Check; tone: string }[] = [
-  { id: "confirmed", label: "They said yes", icon: Check, tone: "text-ok" },
-  { id: "denied", label: "They said no", icon: X, tone: "text-bad" },
+  { id: "confirmed", label: "Yes, it was us", icon: Check, tone: "text-ok" },
+  { id: "denied", label: "No, it wasn’t", icon: X, tone: "text-bad" },
   { id: "no_answer", label: "No answer", icon: PhoneMissed, tone: "text-ink-3" },
 ];
 
@@ -27,11 +28,11 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
   const [caller, setCaller] = useState((able.find((p) => p.role === "payables") ?? able[0])?.id ?? "");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [checked, setChecked] = useState(false);
-  const [act, busy] = useAct();
+  const { run } = useLive();
   const c = data.callContact;
   if (!c) return null;
   const bad = data.phoneInMessage && phone(data.phoneInMessage) !== phone(c.value) ? data.phoneInMessage : null;
-  const me = shell.actingAs.id;
+  const me = shell.actingAs.id, practice = shell.workspace.mode === "demo", name = c.label.split(",")[0];
   // The server records whoever is acting as the caller, so step into their place for this one entry and back.
   const save = async (note: string) => {
     if (caller !== me) await actAs(caller);
@@ -40,8 +41,8 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
     finally { if (caller !== me) await actAs(me); }
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Log the call" description={`Ask ${data.row.vendorName}: did you send this request?`}>
-      <form onSubmit={onForm((f) => { if (outcome) act(() => save(String(f.get("note") ?? "")), (r) => { if (r?.ok) onOpenChange(false); }); })} className="grid grid-cols-1 gap-4">
+    <Dialog open={open} onOpenChange={onOpenChange} title={practice ? `Call ${name}` : "Log the call"} description={practice ? "This call is simulated. You decide what they say." : `Ask ${data.row.vendorName}: did you send this request?`}>
+      <form onSubmit={onForm((f) => { if (!outcome) return; const note = String(f.get("note") ?? ""); onOpenChange(false); run(practice ? `Calling ${name}` : "Saving the call", () => save(note)); })} className="grid grid-cols-1 gap-4">
         <div className="rounded-lg border-2 border-ok px-4 py-3">
           <p className="text-ink-2">Call this number</p>
           <a href={`tel:${c.value}`} className="text-2xl font-semibold tracking-tight tabular-nums hover:underline">{phone(c.value)}</a>
@@ -69,7 +70,7 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
           <p className="mt-1 text-xs text-ink-3">Whoever calls can’t approve the same request.</p>
         </fieldset>
         <fieldset>
-          <legend className="mb-1 text-ink-2">What happened</legend>
+          <legend className="mb-1 text-ink-2">{practice ? "What they say" : "What happened"}</legend>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
             {OUTCOMES.map((o) => (
               <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 py-2 has-checked:border-accent-ink has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-accent-ink max-md:min-h-10">
@@ -78,8 +79,8 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
             ))}
           </div>
         </fieldset>
-        <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">What they said (optional)</span><textarea name="note" rows={2} className={field} placeholder="For example: we have not changed banks" /></label>
-        <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy} disabled={!outcome || (!!foundBy && !checked)}>Log the call</Button></div>
+        {!practice && <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">What they said (optional)</span><textarea name="note" rows={2} className={field} placeholder="For example: we have not changed banks" /></label>}
+        <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" look="primary" disabled={!outcome || (!!foundBy && !checked)}>{practice ? <><PhoneCall size={14} />Start the call</> : "Log the call"}</Button></div>
       </form>
     </Dialog>
   );
