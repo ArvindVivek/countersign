@@ -1,7 +1,7 @@
 "use client";
 import { X } from "lucide-react";
 import { Dialog as D, DropdownMenu as M, Tooltip as T } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/ui/lib/format";
 import { Kbd } from "./bits";
 
@@ -19,13 +19,23 @@ export function Tip({ text, keys, side = "bottom", children }: { text: ReactNode
   );
 }
 
+/** Our dialogs open from state, not from a Radix trigger, so Radix has nowhere to send the focus back to. This remembers it. */
+export function useFocusBack() {
+  const from = useRef<HTMLElement | null>(null);
+  return {
+    remember: () => { from.current = document.activeElement as HTMLElement | null; },
+    onCloseAutoFocus: (e: Event) => { e.preventDefault(); if (from.current?.isConnected) from.current.focus(); },
+  };
+}
+
 export function Dialog({ open, onOpenChange, title, description, children, className }:
   { open: boolean; onOpenChange: (v: boolean) => void; title: string; description?: ReactNode; children: ReactNode; className?: string }) {
+  const { remember, onCloseAutoFocus } = useFocusBack();
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 animate-fade bg-[rgb(8_10_14/0.45)]" />
-        <D.Content aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} className={cn("outline-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-lg -translate-x-1/2 -translate-y-1/2 animate-fade flex-col rounded-lg border border-line-strong bg-surface shadow-overlay", className)}>
+        <D.Content aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(e) => { remember(); e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} className={cn("outline-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-lg -translate-x-1/2 -translate-y-1/2 animate-fade flex-col rounded-lg border border-line-strong bg-surface shadow-overlay", className)}>
           <div className="flex items-start gap-3 px-5 pt-4 pb-3">
             <div className="min-w-0 flex-1">
               <D.Title className="text-lg font-semibold">{title}</D.Title>

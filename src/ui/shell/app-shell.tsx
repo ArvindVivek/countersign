@@ -13,10 +13,10 @@ import { CommandMenu } from "./command";
 import { ShellProvider, useShell, type ShellData } from "./context";
 import { NAV_ITEMS } from "./nav";
 import { Sidebar } from "./sidebar";
-import { StoryDock } from "./story";
+import { StoryDock, StoryProvider } from "./story";
 
 export function AppShell({ data, children }: { data: ShellData; children: ReactNode }) {
-  return <TipProvider><ShellProvider data={data}><Frame>{children}</Frame></ShellProvider><Toaster /></TipProvider>;
+  return <TipProvider><ShellProvider data={data}><StoryProvider><Frame>{children}</Frame></StoryProvider></ShellProvider><Toaster /></TipProvider>;
 }
 
 function Frame({ children }: { children: ReactNode }) {
@@ -33,7 +33,7 @@ function Frame({ children }: { children: ReactNode }) {
           <button onClick={() => setPanel("nav")} aria-label="Open the menu" className="grid size-10 place-items-center rounded-md text-ink-2"><MenuIcon size={18} /></button>
           <Wordmark /><span className="truncate font-semibold">{shell.workspace.name}</span>
         </div>
-        <main id="main" className="quiet-scroll min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main id="main" className="quiet-scroll relative min-h-0 flex-1 overflow-y-auto">{children}</main>
         <StoryDock />
       </div>
       <D.Root open={panel === "nav"} onOpenChange={(o) => setPanel(o ? "nav" : null)}>
@@ -69,7 +69,7 @@ function useHotkeys() {
   const g = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPanel("command"); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPanel((p) => (p === "command" ? null : "command")); return; }
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
       const k = e.key.toLowerCase();

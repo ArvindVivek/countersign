@@ -19,7 +19,7 @@ export function toast(text: string, tone: "ok" | "bad" = "ok") {
 export function Toaster() {
   const list = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => items, () => EMPTY);
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] max-md:bottom-40 flex flex-col items-center gap-2 px-3">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] max-md:bottom-24 flex flex-col items-center gap-2 px-3">
       {list.map((t) => (
         <div key={t.id} className="pointer-events-auto flex max-w-lg animate-pop items-start gap-2 rounded-lg border border-line-strong bg-surface py-2 pr-2 pl-3 shadow-overlay">
           {t.tone === "ok" ? <CircleCheck size={16} className="mt-0.5 text-ok" /> : <CircleAlert size={16} className="mt-0.5 text-bad" />}
