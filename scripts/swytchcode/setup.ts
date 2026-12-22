@@ -3,7 +3,8 @@
  *   npx tsx scripts/swytchcode/setup.ts            keep what is there, fill in what is missing
  *   npx tsx scripts/swytchcode/setup.ts --refresh  download the Stripe and Gmail bundles again and trim them
  *   node --env-file=.env.local --import tsx scripts/swytchcode/setup.ts --connect   also store VAULT_KEY and the Stripe test key
- * Gmail needs a browser once: run "swy auth connect gmail" inside swytchcode/vault.
+ * Each project needs its own workspace once: "swy workspace use countersign-<project> --create" inside its folder.
+ * Gmail needs a browser once per project: run "swy auth connect gmail" inside swytchcode/agent and swytchcode/vault.
  * policies.json is written by hand and never touched here.
  */
 import { spawnSync } from "node:child_process";
@@ -12,8 +13,8 @@ import os from "node:os";
 import path from "node:path";
 
 const ROOT = path.join(process.cwd(), "swytchcode");
-/** Connected accounts belong to a Swytchcode workspace, so both projects must name the one Stripe and Gmail were connected in. */
-const WORKSPACE = process.env.SWYTCHCODE_WORKSPACE ?? "swytest";
+/** Rules and connected accounts belong to a workspace. Each project has its own, so the agent's holds no bank key and no bank rule. */
+const workspaceOf = (project: string) => `countersign-${project}`;
 const BIN = path.join(process.cwd(), "node_modules", ".bin", "swytchcode");
 const LOCAL_URL = "http://localhost:3000";
 
@@ -131,7 +132,7 @@ function download(lib: Lib): { yaml: string; manifest: unknown } {
   try {
     swy(process.cwd(), ["init", "--non-interactive", "--editor", "none", "--mode", "sandbox", "--project", tmp, "--allow-unsafe-location"], true);
     const tooling = path.join(tmp, ".swytchcode", "tooling.json");
-    writeJson(tooling, { ...readJson(tooling), workspace: WORKSPACE });
+    writeJson(tooling, { ...readJson(tooling), workspace: workspaceOf("vault") });
     const r = spawnSync(BIN, ["get", lib.get, "--non-interactive", "--yes"], { cwd: tmp, encoding: "utf8", timeout: 180_000 });
     if (r.status !== 0) throw new Error(`Could not download ${lib.get}. Run "swy login" and try again.\n${r.stdout}${r.stderr}`);
     const base = path.join(tmp, ".swytchcode", "integrations");
@@ -162,7 +163,7 @@ function build(p: Project, refresh: boolean) {
   const manifestFile = path.join(integrations, "manifest.json");
   const manifest = readJson(manifestFile);
   const tooling = readJson(toolingFile) as Json & { integrations?: Json; tools?: Json };
-  tooling.workspace = WORKSPACE;
+  tooling.workspace = workspaceOf(p.name);
   tooling.integrations = { ...tooling.integrations, "countersign.countersign": { version: "1.0.0" } };
 
   const own = path.join(integrations, "countersign", "countersign", "1.0.0");
@@ -217,5 +218,6 @@ if (process.argv.includes("--connect")) {
   if (stripe && !stripe.startsWith("sk_test_")) throw new Error("STRIPE_SECRET_KEY is not a test key. Refusing to connect it.");
   console.log("");
   connect("agent", "countersign", "countersign", process.env.VAULT_KEY);
+  connect("vault", "countersign", "countersign", process.env.VAULT_KEY);
   connect("vault", "stripe", "stripe", stripe);
 }

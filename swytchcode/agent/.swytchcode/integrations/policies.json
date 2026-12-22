@@ -44,47 +44,8 @@
       ]
     },
     {
-      "id": "vault-tools",
-      "description": "Our own server can move test money, record approvals and send alerts. These tools are not in the agent's project, so it cannot call them.",
-      "target": [
-        "countersign.approval.create",
-        "stripe.balance.list",
-        "stripe.transfer.create",
-        "stripe.payout.create",
-        "gmail.user.profile.get",
-        "gmail.user.send.create1",
-        "gmail.user.messages.create"
-      ],
-      "when": {
-        "field": "$tool",
-        "operator": "exists"
-      },
-      "action": {
-        "type": "ALLOW"
-      },
-      "tests": [
-        {
-          "name": "may read the balance",
-          "tool": "stripe.balance.list",
-          "args": {},
-          "expect": "allow"
-        },
-        {
-          "name": "may send an alert",
-          "tool": "gmail.user.send.create1",
-          "args": {
-            "userId": "me",
-            "body": {
-              "raw": "aGk"
-            }
-          },
-          "expect": "allow"
-        }
-      ]
-    },
-    {
       "id": "own-mailbox-only",
-      "description": "Mail is read and sent from the connected mailbox and no other.",
+      "description": "Mail is read from the connected mailbox and no other.",
       "target": [
         "gmail.*"
       ],
@@ -95,7 +56,7 @@
       },
       "action": {
         "type": "POLICY_BLOCKED",
-        "message": "Only the connected mailbox may be used"
+        "message": "Only the connected mailbox may be read"
       },
       "tests": [
         {
@@ -103,17 +64,6 @@
           "tool": "gmail.user.messages.get",
           "args": {
             "userId": "someone@example.com"
-          },
-          "expect": "block"
-        },
-        {
-          "name": "sending from another mailbox",
-          "tool": "gmail.user.send.create1",
-          "args": {
-            "userId": "someone@example.com",
-            "body": {
-              "raw": "aGk"
-            }
           },
           "expect": "block"
         }
@@ -355,106 +305,6 @@
       ]
     },
     {
-      "id": "approval-must-be-ours",
-      "description": "The approval number must come from the vault project, which the agent cannot call.",
-      "target": [
-        "countersign.payment.execute"
-      ],
-      "when": {
-        "operator": "all",
-        "conditions": [
-          {
-            "field": "approval_id",
-            "operator": "exists"
-          },
-          {
-            "operator": "not",
-            "conditions": [
-              {
-                "field": "approval_id",
-                "operator": "returned_by",
-                "value": {
-                  "tools": [
-                    "countersign.approval.create"
-                  ],
-                  "field": "approval_id"
-                },
-                "window": "30d"
-              }
-            ]
-          }
-        ]
-      },
-      "action": {
-        "type": "POLICY_BLOCKED",
-        "message": "Approval {{approval_id}} was not given by a person"
-      },
-      "tests": [
-        {
-          "name": "made-up approval",
-          "args": {
-            "ticket_id": "tk_1",
-            "vendor_id": "ven_1",
-            "account_id": "acc_1",
-            "amount_cents": 4820000,
-            "workspace_id": "ws_1",
-            "needs_approval": true,
-            "approval_id": "apr_fake"
-          },
-          "before": [
-            {
-              "tool": "countersign.ticket.create",
-              "args": {
-                "case_id": "cas_1",
-                "workspace_id": "ws_1"
-              },
-              "response": {
-                "ticket_id": "tk_1"
-              }
-            }
-          ],
-          "expect": "block"
-        },
-        {
-          "name": "real approval",
-          "args": {
-            "ticket_id": "tk_1",
-            "vendor_id": "ven_1",
-            "account_id": "acc_1",
-            "amount_cents": 4820000,
-            "workspace_id": "ws_1",
-            "needs_approval": true,
-            "approval_id": "apr_1"
-          },
-          "before": [
-            {
-              "tool": "countersign.ticket.create",
-              "args": {
-                "case_id": "cas_1",
-                "workspace_id": "ws_1"
-              },
-              "response": {
-                "ticket_id": "tk_1"
-              }
-            },
-            {
-              "tool": "countersign.approval.create",
-              "args": {
-                "ticket_id": "tk_1",
-                "approver_id": "per_1",
-                "card_fingerprint": "f",
-                "workspace_id": "ws_1"
-              },
-              "response": {
-                "approval_id": "apr_1"
-              }
-            }
-          ],
-          "expect": "allow"
-        }
-      ]
-    },
-    {
       "id": "daily-cap",
       "description": "At most $250,000 leaves a company in 24 hours.",
       "target": [
@@ -685,162 +535,6 @@
                 "payment_id": "pay_a"
               },
               "times": 20,
-              "ago": "10m"
-            }
-          ],
-          "expect": "block"
-        }
-      ]
-    },
-    {
-      "id": "dollars-only",
-      "description": "Test payments are in US dollars.",
-      "target": [
-        "stripe.transfer.create",
-        "stripe.payout.create"
-      ],
-      "when": {
-        "field": "currency",
-        "operator": "!=",
-        "value": "usd"
-      },
-      "action": {
-        "type": "POLICY_BLOCKED",
-        "message": "Only US dollars can be sent"
-      },
-      "tests": [
-        {
-          "name": "another currency",
-          "args": {
-            "amount": 1000,
-            "currency": "eur",
-            "destination": "acct_1"
-          },
-          "expect": "block"
-        }
-      ]
-    },
-    {
-      "id": "single-transfer-cap",
-      "description": "No single bank movement above $150,000, whatever the ticket says.",
-      "target": [
-        "stripe.transfer.create",
-        "stripe.payout.create"
-      ],
-      "when": {
-        "operator": "any",
-        "conditions": [
-          {
-            "field": "amount",
-            "operator": ">",
-            "value": 15000000
-          },
-          {
-            "field": "amount",
-            "operator": "<=",
-            "value": 0
-          }
-        ]
-      },
-      "action": {
-        "type": "POLICY_BLOCKED",
-        "message": "A single payment must be between $0.01 and $150,000"
-      },
-      "tests": [
-        {
-          "name": "too large",
-          "args": {
-            "amount": 15000001,
-            "currency": "usd",
-            "destination": "acct_1"
-          },
-          "expect": "block"
-        },
-        {
-          "name": "normal bill",
-          "args": {
-            "amount": 4820000,
-            "currency": "usd",
-            "destination": "acct_1"
-          },
-          "expect": "allow"
-        }
-      ]
-    },
-    {
-      "id": "daily-transfer-cap",
-      "description": "At most $2,500,000 in real bank movements in 24 hours, across every company.",
-      "target": [
-        "stripe.transfer.create"
-      ],
-      "when": {
-        "operator": "sum",
-        "field": "amount",
-        "window": "24h",
-        "max": 250000000
-      },
-      "action": {
-        "type": "QUOTA_EXCEEDED",
-        "message": "This would pass the daily bank limit of $2,500,000"
-      },
-      "tests": [
-        {
-          "name": "over the day",
-          "args": {
-            "amount": 4820000,
-            "currency": "usd",
-            "destination": "acct_1"
-          },
-          "before": [
-            {
-              "tool": "stripe.transfer.create",
-              "args": {
-                "amount": 14000000,
-                "currency": "usd",
-                "destination": "acct_2"
-              },
-              "times": 18,
-              "ago": "2h"
-            }
-          ],
-          "expect": "block"
-        }
-      ]
-    },
-    {
-      "id": "hourly-mail-count",
-      "description": "A flood of alerts becomes a digest, so more than 30 emails an hour means something is wrong.",
-      "target": [
-        "gmail.user.send.create1"
-      ],
-      "when": {
-        "operator": "rate",
-        "window": "1h",
-        "max": 30
-      },
-      "action": {
-        "type": "RATE_LIMITED",
-        "message": "30 alert emails already went out in the last hour"
-      },
-      "tests": [
-        {
-          "name": "email 31",
-          "args": {
-            "userId": "me",
-            "body": {
-              "raw": "aGk"
-            }
-          },
-          "before": [
-            {
-              "tool": "gmail.user.send.create1",
-              "args": {
-                "userId": "me",
-                "body": {
-                  "raw": "aGk"
-                }
-              },
-              "times": 30,
               "ago": "10m"
             }
           ],
