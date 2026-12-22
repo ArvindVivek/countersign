@@ -96,6 +96,19 @@ describe("the reporter", () => {
     expect(await report("ws", "c", data)).toEqual({ mode: "live", text: "Harbor Paving sent a bill that matches its order. A person needs to approve the payment." });
     expect(http).toHaveBeenCalledTimes(1);
   });
+  it("asks a Reader on the company's own server the way it was trained, and sends that server no Adaption key", async () => {
+    vi.stubEnv("LLM_MODE", "live"); vi.stubEnv("ADAPTION_API_KEY", "adaption"); vi.stubEnv("READER_BASE_URL", "http://127.0.0.1:18090/v1");
+    const http = vi.fn<typeof fetch>(async () => new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", http);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await readMessage("ws", { fromName: "K", fromAddr: "k@a.example", subject: "Invoice", body: "Invoice attached." });
+    const [url, init] = http.mock.calls[0];
+    expect(String(url)).toBe("http://127.0.0.1:18090/v1/chat/completions");
+    expect(new Headers(init!.headers).get("authorization")).toBe("Bearer none");
+    const { messages } = JSON.parse(String(init!.body)) as { messages: { role: string; content: string }[] };
+    expect(messages.map((m) => m.role)).toEqual(["user"]);
+    expect(messages[0].content).toMatch(/^You read one message[\s\S]*Invoice attached\./);
+  });
   it("finds a planted order even when the model was told to keep quiet about it", async () => {
     vi.stubEnv("LLM_MODE", "live"); vi.stubEnv("ADAPTION_API_KEY", "test");
     const quiet = { kind: "bill", vendorName: null, senderName: null, invoiceNumber: null, orderNumber: null, amountCents: null, accountLast4: null, bankName: null, newPhone: null, newEmail: null, asksForUrgency: false, plantedInstruction: null, quotes: [] };

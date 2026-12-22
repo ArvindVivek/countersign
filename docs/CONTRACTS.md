@@ -39,6 +39,7 @@ All phone numbers use the 555-01xx form (+1555555 01xx). All companies are inven
 | `LLM_RECORD` | `1` saves each live answer in `fixtures/llm` |
 | `ADAPTION_API_KEY`, `ADAPTION_BASE_URL` | the model service. Without a key no live call is made |
 | `READER_MODEL`, `AGENT_MODEL` | both default to `gemma-4-31b-it`. `AGENT_MODEL` covers the Investigator, Planner and Reporter |
+| `READER_BASE_URL`, `READER_API_KEY` | your own server for the trained Reader. When set, the instructions go at the top of the user turn, as in training |
 | `DATABASE_URL` | hosted Postgres. Unset = local PGlite in `.data/pg-<number of migrations>` |
 | `LOCAL_DB` | `memory` = a local database thrown away on exit. Ignored when `DATABASE_URL` is set |
 | `APP_SECRET` | signs the cookies and seals the journal. A production build does not run without it |

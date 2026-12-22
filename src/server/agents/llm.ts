@@ -22,20 +22,24 @@ const ATTEMPTS = 2;
 const DEFAULT_MODEL = "gemma-4-31b-it";
 const DEFAULT_BASE = "https://api.prod.adaptionlabs.ai/api/v1";
 
+/** A company that must keep its mail in house can run the trained Reader itself. The other three agents never see the email's text. */
+const ownReader = (agent: AgentName) => (agent === "reader" && process.env.READER_BASE_URL) || null;
 export const agentModel = (agent: AgentName) => (agent === "reader" ? process.env.READER_MODEL : process.env.AGENT_MODEL) || DEFAULT_MODEL;
 const fixturePath = (agent: string, system: string, user: string, model: string) =>
   path.join(process.cwd(), "fixtures", "llm", agent, `${createHash("sha256").update(system + user + model).digest("hex")}.json`);
 
 async function callLive(i: CompleteInput<unknown>, model: string): Promise<Reply> {
   const { ChatOpenAI } = await import("@langchain/openai");
+  const own = ownReader(i.agent);
   const llm = new ChatOpenAI({
     model, temperature: 0, maxTokens: i.maxTokens, timeout: TIMEOUT_MS, maxRetries: 0,
-    apiKey: process.env.ADAPTION_API_KEY, configuration: { baseURL: process.env.ADAPTION_BASE_URL || DEFAULT_BASE },
+    apiKey: own ? process.env.READER_API_KEY || "none" : process.env.ADAPTION_API_KEY, configuration: { baseURL: own ?? (process.env.ADAPTION_BASE_URL || DEFAULT_BASE) },
   });
   const schema = z.toJSONSchema(i.schema) as Record<string, unknown>;
   delete schema.$schema;
   const res = await llm.withStructuredOutput(schema, { name: i.agent, method: "jsonSchema", strict: true, includeRaw: true })
-    .invoke([["system", i.system], ["user", i.user]]);
+    // Raw training rows have one prompt column, so the trained model learned its instructions at the top of the user turn.
+    .invoke(own ? [["user", `${i.system}\n\n${i.user}`]] : [["system", i.system], ["user", i.user]]);
   const usage = (res.raw as { usage_metadata?: { input_tokens: number; output_tokens: number } }).usage_metadata;
   return { output: i.schema.parse(res.parsed), inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
 }
@@ -55,7 +59,7 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
     if (saved && i.schema.safeParse(saved.output).success) { reply = saved; mode = "recorded"; }
   }
   if (!reply && (setting === "live" || setting === "auto") && (await mayAskModel(i.workspaceId))) {
-    for (let n = 0; n < ATTEMPTS && !reply && process.env.ADAPTION_API_KEY; n++) {
+    for (let n = 0; n < ATTEMPTS && !reply && (ownReader(i.agent) || process.env.ADAPTION_API_KEY); n++) {
       asked = true;
       try { reply = await callLive(i as CompleteInput<unknown>, model); mode = "live"; }
       catch (e) { console.error(`[${i.agent}] model call ${n + 1} of ${ATTEMPTS} failed:`, e instanceof Error ? e.message.slice(0, 300) : e); }

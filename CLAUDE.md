@@ -59,6 +59,7 @@ git: never print, log or commit them.
 - **`LLM_MODE`:** `recorded` never calls the model. `auto` uses a saved answer first, so the story is free to replay, and
   asks the model for new text. `live` always asks. The public site uses `auto`.
 - **The Reader prompt is part of the training data.** If `reader-prompt.ts` changes, the trained model no longer fits it.
+  It also learned its instructions in the user turn, so `llm.ts` sends them there when `READER_BASE_URL` is set.
 - **A new migration seems to empty the local database.** The local folder is named after the number of migrations
   (`.data/pg-2`), so a changed schema starts a new copy.
 - **`npm run start` fails on the first page with "APP_SECRET is not set".** A production build needs it. `npm run dev` does not.
