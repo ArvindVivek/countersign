@@ -4,6 +4,9 @@
  *   npx tsx bench/reader-eval.ts --model gemma-4-31b-it --test 60 --harmless 30
  *   npx tsx bench/reader-eval.ts --endpoint http://127.0.0.1:8080/v1 --model countersign-reader --fold-system
  * Add --retry-failed to keep the saved answers of the last run with that name and ask again only where a call failed.
+ * Add --out bench/results/reader-x.json to write the scores to their own file, with the raw answers in training/data.
+ * Add --from <raw answers .jsonl> to score answers already saved, without calling any model.
+ * Add --ask 200 to ask for at most 200 emails now. Run the same command again to go on where it stopped.
  * Any OpenAI-compatible endpoint works. The key is read from READER_API_KEY or ADAPTION_API_KEY.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,9 +27,11 @@ const { values: arg } = parseArgs({
     model: { type: "string", default: "gemma-4-31b-it" }, name: { type: "string" },
     test: { type: "string", default: "all" }, harmless: { type: "string", default: "all" },
     seed: { type: "string", default: "7" }, concurrency: { type: "string", default: "3" },
+    out: { type: "string" }, from: { type: "string" }, ask: { type: "string" }, timeout: { type: "string", default: "60" },
   },
 });
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = Number(arg.timeout) * 1000;
+const NOT_ASKED = "not asked yet";
 /** A busy key answers 429. Waiting is not the model's fault, so only the call that got through is timed. */
 const RETRIES = 12, WAIT_MS = 15_000;
 const OUT = path.resolve("bench/results");
@@ -69,8 +74,8 @@ async function askOnce(row: Row): Promise<Reply> {
 }
 async function pool(rows: Row[], size: number, saved: Map<string, Reply>): Promise<Reply[]> {
   const out: Reply[] = new Array(rows.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => { for (let i = next++; i < rows.length; i = next++) out[i] = saved.get(rows[i].id) ?? await ask(rows[i]); }));
+  let next = 0, left = arg.ask ? Number(arg.ask) : Infinity;
+  await Promise.all(Array.from({ length: size }, async () => { for (let i = next++; i < rows.length; i = next++) out[i] = saved.get(rows[i].id) ?? (left-- > 0 ? await ask(rows[i]) : { id: rows[i].id, output: null, ms: 0, error: NOT_ASKED }); }));
   return out;
 }
 
@@ -80,11 +85,16 @@ async function main() {
   const known = [...new Set(load("test").filter((r) => r.answer.kind !== "new_vendor").flatMap((r) => r.answer.vendorName ?? []))];
   const full = arg.test === "all" && arg.harmless === "all";
   const name = arg.name ?? `${arg.rules ? "rules" : arg.model}${full ? "" : ` (sample of ${rows.length})`}`;
-  const raw = path.join(OUT, "raw", `reader-${name.replace(/[^\w.-]+/g, "-").replace(/-$/, "")}.jsonl`);
-  const saved = arg["retry-failed"] ? readFileSync(raw, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Reply).filter((r) => r.output) : [];
+  const raw = path.join(arg.out ? path.resolve("training/data") : path.join(OUT, "raw"), `reader-${name.replace(/[^\w.-]+/g, "-").replace(/-$/, "")}.jsonl`);
+  const answers = (file: string) => readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Reply);
+  const saved = arg["retry-failed"] ? answers(raw).filter((r) => r.output) : arg.ask && existsSync(raw) ? answers(raw).filter((r) => r.error !== NOT_ASKED) : [];
+  const from = arg.from ? new Map(answers(arg.from).map((r) => [r.id, r])) : null;
   const replies = arg.rules
     ? rows.map((r): Reply => { const t = performance.now(); return { id: r.id, output: readByRules(r.message, known), ms: performance.now() - t }; })
+    : from ? rows.map((r) => from.get(r.id) ?? { id: r.id, output: null, ms: 0, error: "no saved answer" })
     : await pool(rows, Number(arg.concurrency), new Map(saved.map((r) => [r.id, r])));
+  const waiting = replies.filter((r) => r.error === NOT_ASKED).length;
+  if (waiting) { writeFileSync(raw, replies.map((r) => JSON.stringify(r)).join("\n") + "\n"); console.log(`${waiting} emails left. Run the same command again.`); return; }
   // Scored after the quote check, because that is what the app acts on.
   const checked = replies.map((r, i) => ({ ...r, output: r.output && checkQuotes(r.output as ReaderOutput, readerUserText(rows[i].message)) }));
   const result = score(rows, checked);
@@ -94,10 +104,10 @@ async function main() {
     ranAt: new Date().toISOString(), command: `npx tsx bench/reader-eval.ts ${process.argv.slice(2).join(" ")}`.trim(),
   };
   mkdirSync(path.join(OUT, "raw"), { recursive: true });
-  const file = path.join(OUT, "reader.json");
+  const file = arg.out ? path.resolve(arg.out) : path.join(OUT, "reader.json");
   const all: Record<string, unknown> = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   writeFileSync(file, `${JSON.stringify({ ...all, [name]: entry }, null, 2)}\n`);
-  writeFileSync(raw, replies.map((r) => JSON.stringify({ ...r, ms: Math.round(r.ms * 100) / 100 })).join("\n") + "\n");
+  if (!from) writeFileSync(raw, replies.map((r) => JSON.stringify({ ...r, ms: Math.round(r.ms * 100) / 100 })).join("\n") + "\n");
   console.log(JSON.stringify(entry, null, 2));
 }
 main().catch((e) => { console.error(e); process.exit(1); });
