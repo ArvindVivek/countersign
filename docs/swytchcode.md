@@ -33,11 +33,13 @@ Running the case again sends a waiting payment again with the same `Idempotency-
 through our verifier (`verifier.release`), not a second `countersign.payment.execute`, because `one-run-per-ticket` already counted the ticket.
 After an unclear answer we never switch banks, not even after a later no, because the first try may have paid.
 
-## Agent rules
+## Rules
+
+Both projects carry this same list. The agent's project has only two of our tools and four that read mail.
 
 | Rule | What it stops |
 | --- | --- |
-| `allowed-tools` | any tool that is not on the list |
+| `allowed-tools`, `vault-tools` | any tool that is not on the lists |
 | `own-mailbox-only` | reading another mailbox |
 | `amount-above-zero` | negative amounts, which would lower the running totals |
 | `ticket-must-be-ours` | a ticket number our verifier never handed out |
@@ -84,8 +86,12 @@ hosted app can carry them. `stripe-accounts.json` holds test account ids, not ke
   "missing required field". `swy.ts` points `SWYTCHCODE_BIN` at a two-line wrapper that adds the flag.
 - **The runtime blocks Node.** It uses `spawnSync`. Our own server has to answer the CLI during the call, so it would wait for itself
   until the timeout. `swy.ts` runs it in a worker thread. Checked inside a running Next.js 16.5 dev server.
-- **An approval made in one project counts in the other only if both files hold the same rule.** With the rule in the agent file alone,
-  a real approval was refused. With an identical `approval-must-be-ours` in both files, in one workspace, it was accepted. A test keeps the two equal.
+- **Rules belong to a workspace, not to a project.** Every call is checked against one signed copy of the rules per workspace. When our
+  two projects had different `policies.json` files, a hosted server ran the vault under the agent's rules and refused every bank call.
+  On a Mac that is logged in, the CLI saves the rules again on each switch, which hid the problem (82 versions in one day). Now both
+  files are identical and a test keeps them so. What keeps the bank away from the agent is its `tooling.json`, which has no bank tool.
+- **Two workspaces do not work either.** An approval recorded in one is unknown in the other, so `approval-must-be-ours` refused real approvals.
+- **Without a rules file and without a saved copy, the CLI allows every call.** `swy.ts` refuses to start when the file is missing.
 - **A header key needs `"auth": { "type": "api_key_header", "header_name": "x-vault-key" }`.** The public guide shows `api_key` with
   `header`, which sends `Authorization` instead.
 - **`--dry-run` prints that custom header in clear text** once the key is connected. Do not dry-run the `countersign` tools where output is kept.
