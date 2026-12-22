@@ -74,7 +74,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="border-t border-line-strong bg-surface">
-      <div className={cn(SHELL, "grid gap-10 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:py-24")}>
+      <div className={cn(SHELL, "grid grid-cols-1 gap-10 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:py-24")}>
         <Heading>Open the practice company and try to get a payment past it.</Heading>
         <div className="lg:pl-5">
           <Actions />

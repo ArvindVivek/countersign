@@ -19,7 +19,7 @@ export function MobileCase() {
       <Text className="mt-4 text-ink">We cannot say our rule would have prevented this. Someone still has to make the call and record the answer honestly. The rule would have asked for that call in May, and it would not have counted a call to a number that came from the email.</Text>
     </>}>
       <LaneNames names={["The impostor", "City finance staff", "The real contractor"]} />
-      <ol className="grid gap-10 md:gap-12">
+      <ol className="grid grid-cols-1 gap-10 md:gap-12">
         <Step date="May 22 to 27">
           <Event className={LEFT} who="The impostor and city staff" source={<Source href={TIMELINE}>City timeline, reported by WLOX</Source>}>Someone posing as the contractor asks for a routine update to its vendor record. The city changes the bank details in its files.</Event>
           <Ask className={RIGHT}>Countersign asks for a recorded call here, to the number the city already had.</Ask>
@@ -42,7 +42,7 @@ export function MobileCase() {
 const Step = ({ date, children }: { date: string; children: ReactNode }) => (
   <li>
     <h3 className="mb-3 text-[20px] leading-7 font-semibold tracking-[-0.01em] md:px-5"><span className="bg-canvas md:pr-2">{date}</span></h3>
-    <div className="grid gap-3 md:grid-cols-3 md:gap-0">{children}</div>
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-0">{children}</div>
   </li>
 );
 

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/ui/lib/format";
 import { Heading, SHELL, Source, Text } from "./parts";
 
-const SPLIT = "grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]";
+const SPLIT = "grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]";
 
 export function ForContractors() {
   return (
@@ -39,7 +39,7 @@ export function Limits() {
           <Heading>What it will not do</Heading>
           <Text className="mt-6">You should know where this stops before you rely on it.</Text>
         </div>
-        <ul className="grid gap-x-12 gap-y-9 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-12 gap-y-9 md:grid-cols-2">
           <Limit title="Stop two parties working together">A thief who holds both the mailbox and the phone can beat the rule, and so can two dishonest employees. <a href="#try" className="text-accent-ink underline underline-offset-[3px]">You can try it at the top of this page.</a></Limit>
           <Limit title="Prove who owns an account">A phone call shows who answers a trusted number. It does not show whose name is on the bank account.</Limit>
           <Limit title="Repair a bad starting point">If the number in your subcontract file was wrong from the start, everything confirmed through it is wrong too.</Limit>
@@ -70,7 +70,7 @@ export function BuiltWith() {
 }
 
 const Row = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="grid gap-x-6 gap-y-1 border-b border-line-strong py-5 md:grid-cols-[180px_1fr]">
+  <div className="grid grid-cols-1 gap-x-6 gap-y-1 border-b border-line-strong py-5 md:grid-cols-[180px_1fr]">
     <dt className="text-[17px] leading-[26px] font-semibold">{name}</dt>
     <dd className="max-w-[60ch] text-[16px] leading-[26px] text-ink-2">{children}</dd>
   </div>
