@@ -6,6 +6,7 @@ import type { MapView as MapData } from "@/server/contracts";
 import { Empty } from "@/ui/kit/bits";
 import { cn, dayYear } from "@/ui/lib/format";
 import { NODE_H, WIDTH, edgePath, layoutMap } from "./layout";
+import { MapStack } from "./map-stack";
 
 const ICON: Record<MapData["nodes"][number]["kind"], LucideIcon> = { vendor: Building2, employee: UserRound, account: Landmark, phone: Phone, mailbox: Mail, domain: Globe };
 const HUE: Partial<Record<MapData["nodes"][number]["kind"], string>> = { phone: "text-phone", mailbox: "text-mailbox", employee: "text-employee" };
@@ -29,7 +30,9 @@ export function MapView({ map }: { map: MapData }) {
 
   return (
     <div className="grid min-[1440px]:grid-cols-[minmax(0,1fr)_264px]">
-      <div className="quiet-scroll min-w-0 overflow-x-auto p-4 md:p-6">
+      <div className="@container min-w-0">
+        <div className="@min-[928px]:hidden"><MapStack map={map} owners={[...spots.values()].filter((n) => n.kind === "vendor" || n.kind === "employee").sort((a, b) => a.y - b.y)} /></div>
+        <div className="hidden p-6 @min-[928px]:block">
         <div className="mb-2 grid text-xs text-ink-3" style={{ width: WIDTH, gridTemplateColumns: "192px 274px 232px 182px" }}><span>Web address</span><span>How we reach them</span><span>Vendor or employee</span><span>Where the money goes</span></div>
         <div className="relative" style={{ width: WIDTH, height }} onMouseLeave={() => setFocus(null)}>
           <svg width={WIDTH} height={height} className="absolute inset-0" aria-hidden>
@@ -42,8 +45,10 @@ export function MapView({ map }: { map: MapData }) {
             return n.kind === "vendor" ? <button key={n.id} {...on} onClick={() => router.push(`/app/vendors/${n.id}`)} className={cls}>{body}</button> : <div key={n.id} {...on} tabIndex={0} className={cls}>{body}</div>;
           })}
         </div>
+        </div>
       </div>
-      <aside className="border-line px-4 py-5 max-[1439px]:border-t md:px-6 min-[1440px]:border-l min-[1440px]:px-4">
+      {/* Below 1160px the map is a long list, so what stands out comes before it. */}
+      <aside className="border-line px-4 py-5 max-[1439px]:border-t max-[1159px]:order-first max-[1159px]:border-t-0 max-[1159px]:border-b md:px-6 min-[1440px]:border-l min-[1440px]:px-4">
         <div className="min-[1440px]:sticky min-[1440px]:top-5">
           <h2 className="font-semibold">Patterns worth a second look</h2>
           <p className="text-ink-2">A pattern never blocks a payment. It raises how much proof we ask for.</p>
@@ -56,6 +61,7 @@ export function MapView({ map }: { map: MapData }) {
             {!map.signals.length && <li className="text-ink-2">Nothing stands out today.</li>}
           </ul>
           <div className="mt-5 min-h-28 border-t border-line pt-3 max-[1439px]:hidden" aria-live="polite">
+            {!said.length && <p className="mb-2 text-ink-2">Point at anything on the map to see its links.</p>}
             {said.length ? <ul className="grid grid-cols-1 gap-1">{said.slice(0, 7).map((l) => <li key={l.i} className="text-ink-2"><span className="text-ink">{l.a.label}</span> {l.label} <span className="text-ink">{l.b.label}</span> since {dayYear(l.since)}</li>)}</ul>
               : <ul className="grid grid-cols-1 gap-1 text-ink-2">{([["ok", "Confirmed"], ["watch", "Never confirmed"], ["bad", "Refused or no longer trusted"]] as const).map(([t, text]) => <li key={t} className="flex items-center gap-2"><svg width="24" height="6"><path d="M0 3h24" strokeWidth="1.75" strokeDasharray={t === "watch" ? "5 4" : undefined} className={STROKE[t]} /></svg>{text}</li>)}</ul>}
           </div>
