@@ -129,7 +129,7 @@ function RequestRow({ r, on, onPick }: { r: CaseRow; on?: boolean; onPick?: (n: 
         className={cn("flex min-h-14 items-center gap-3 border-b border-line px-4 py-2 outline-offset-[-2px] transition-colors hover:bg-hover focus-visible:bg-hover", on && "bg-selected hover:bg-selected")}>
         <Tip text={R.label}><span><SealMark ruling={r.ruling} tone={R.tone} size={18} /></span></Tip>
         <span className="min-w-0 flex-1"><span className={cn("block truncate", !closed && "font-medium")}>{r.title}</span>{!closed && <span className="block truncate text-ink-3">{r.nextStep.replace(/\.$/, "")}</span>}</span>
-        {!closed && !onPick && <Pill tone={R.tone} className="max-sm:hidden">{R.label}</Pill>}
+        {!closed && !onPick && <Pill tone={R.tone} className="max-lg:hidden">{R.label}</Pill>}
         <Tip text={K.label}><K.icon size={15} className="text-ink-3 max-sm:hidden" /></Tip>
         <span className="text-right tabular-nums sm:w-24">{r.amountCents > 0 ? money(r.amountCents) : ""}</span>
         {r.assignee && !onPick && <Tip text={r.assignee.name}><span className="max-sm:hidden"><Avatar person={r.assignee} size={22} /></span></Tip>}
