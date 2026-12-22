@@ -113,7 +113,7 @@ address, including the full story with Stripe test transfers and all twelve atta
   keys are stored through stdin on the first call of each server, in the temp folder.
 - `next.config.ts` ships `swytchcode/**`, the Linux program, the runtime and `zod`, which the runtime loads and the build does not see.
 - Leave `ALERT_TO` unset. The Gmail connection made in a browser does not reach a server that only has a token (we saw "missing
-  credentials"), and alerts that cannot be sent stop new payments by design. Without `ALERT_TO` they stay in the app's outbox.
+  credentials"), and alerts that cannot be sent stop a live company's payments by design. Without `ALERT_TO` they stay in the app's outbox.
 - **More than one server is fine.** Swytchcode shares its history within a workspace. An approval recorded by the live site was
   accepted for a call from another machine, and a made-up one was refused.
 - A payment is a call inside a call. A full story step takes 3 to 18 seconds on the live site.

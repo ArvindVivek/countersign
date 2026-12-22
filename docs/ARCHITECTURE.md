@@ -239,7 +239,9 @@ linked by account, sender or vendor, and follows the facts forward to list and u
 | The bank clearly says no | A practice company is paid by our practice bank instead, and the journal says why. A live company's payment waits |
 | The bank gives no clear answer | We say we do not know, the payment waits, and a retry uses the same key so it cannot pay twice |
 | The run dies after the money left | The next run finds the payment and finishes the case |
-| An alert cannot be sent | No new ticket is issued until one gets through |
+| An alert cannot be sent | A live company gets no new ticket until one gets through. A practice company shows the alert in the app |
+| Two servers send the same payment at once | One asks the bank, the other is told to wait. Both would use the same Stripe key, so it is paid once |
+| A freeze lands while the bank is working | The payment is recorded as sent, because the money left, and a check with the vendor is planned |
 | Ten calls are blocked in ten minutes | All payments freeze until the controller or the owner lifts it |
 | Evidence changes after approval | The verifier rules again at the moment of payment, and the ticket dies if the proof no longer holds |
 | Someone edits the journal in the database | The check names the first entry that does not fit, unless they also have the server's key |
