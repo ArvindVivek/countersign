@@ -769,7 +769,7 @@
     },
     {
       "id": "daily-transfer-cap",
-      "description": "At most $250,000 in real bank movements in 24 hours, across every company.",
+      "description": "At most $2,500,000 in real bank movements in 24 hours, across every company.",
       "target": [
         "stripe.transfer.create"
       ],
@@ -777,11 +777,11 @@
         "operator": "sum",
         "field": "amount",
         "window": "24h",
-        "max": 25000000
+        "max": 250000000
       },
       "action": {
         "type": "QUOTA_EXCEEDED",
-        "message": "This would pass the daily bank limit of $250,000"
+        "message": "This would pass the daily bank limit of $2,500,000"
       },
       "tests": [
         {
@@ -799,7 +799,7 @@
                 "currency": "usd",
                 "destination": "acct_2"
               },
-              "times": 2,
+              "times": 18,
               "ago": "2h"
             }
           ],

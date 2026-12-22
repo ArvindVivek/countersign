@@ -9,7 +9,8 @@ import path from "node:path";
 
 const FILE = path.join(process.cwd(), "swytchcode", "stripe-accounts.json");
 /** Enough for many runs of the $48,200 story bill. */
-const FLOAT_CENTS = 50_000_000;
+/** Enough for one day at the shared bank limit in policies.json. Stripe takes at most $999,999.99 in one test charge. */
+const FLOAT_CENTS = 300_000_000, MOST_AT_ONCE = 99_999_999;
 const VENDORS: Record<string, string> = {
   ven_harbor: "Harbor Paving", ven_northside: "Northside Electric", ven_keystone: "Keystone Concrete", ven_summit: "Summit HVAC",
 };
@@ -75,11 +76,16 @@ async function main() {
   const failed = made.find((m) => m.status === "rejected");
   if (failed) throw failed.reason;
   const before = await balance();
-  const topUp = before >= FLOAT_CENTS ? null : await stripe("POST", "/v1/payment_intents", {
-    amount: String(FLOAT_CENTS), currency: "usd", payment_method: "pm_card_bypassPending", confirm: "true",
-    "automatic_payment_methods[enabled]": "true", "automatic_payment_methods[allow_redirects]": "never", description: "Practice money",
-  });
+  let missing = Math.max(0, FLOAT_CENTS - before);
+  while (missing > 0) {
+    const amount = Math.min(missing, MOST_AT_ONCE);
+    await stripe("POST", "/v1/payment_intents", {
+      amount: String(amount), currency: "usd", payment_method: "pm_card_bypassPending", confirm: "true",
+      "automatic_payment_methods[enabled]": "true", "automatic_payment_methods[allow_redirects]": "never", description: "Practice money",
+    });
+    missing -= amount;
+  }
   const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-  console.log(`test balance ${usd(before)}${topUp ? `, top-up of ${usd(FLOAT_CENTS)}: ${String(topUp.status)}` : ""}`);
+  console.log(`test balance was ${usd(before)}, now ${usd(await balance())}`);
 }
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
