@@ -17,6 +17,9 @@ interface Story { next: StoryStep | null; advance: () => void; busy: boolean }
 const Ctx = createContext<Story | null>(null);
 
 /** One story for the bar and the command menu, so a step started in one shows in the other. */
+/** After the rogue agent's three tries there is no request to show, so the story opens the list of what was stopped. */
+const ROGUE_DONE = 6;
+
 export function StoryProvider({ children }: { children: ReactNode }) {
   const { story } = useShell();
   const router = useRouter();
@@ -29,6 +32,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
       if (!r) return;
       if ("ok" in r) { if (!r.ok) toast(r.message, "bad"); return; }
       if (r.focusCaseNumber) router.push(`/app/requests/${r.focusCaseNumber}`);
+      else if (r.step === ROGUE_DONE) router.push("/app/blocked");
     }),
   }), [next, busy, act, router]);
   return <Ctx value={value}>{children}</Ctx>;
