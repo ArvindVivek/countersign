@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import type { Ruling } from "@/core/types";
 import type { PersonView } from "@/server/contracts";
 import { cn, initials } from "@/ui/lib/format";
-import { RULING, TONE_TEXT, type Tone } from "@/ui/lib/meta";
+import { RULING, TONE_SOFT, TONE_TEXT, type Tone } from "@/ui/lib/meta";
 
 export const Kbd = ({ keys }: { keys: string[] }) => (
   <span className="inline-flex shrink-0 items-center gap-0.5" aria-hidden>
-    {keys.map((k, i) => <kbd key={i} className="grid h-[18px] min-w-[18px] place-items-center rounded-sm border border-line-strong bg-raised px-1 font-sans text-[11px] leading-none text-ink-2">{k}</kbd>)}
+    {keys.map((k, i) => <kbd key={i} className="grid h-[18px] min-w-[18px] place-items-center rounded-sm border border-line bg-raised px-1 font-sans text-[11px] leading-none text-ink-2">{k}</kbd>)}
   </span>
 );
 
@@ -27,28 +27,57 @@ export const Unbroken = ({ children }: { children: string }) => <>{children.spli
 
 export const Avatar = ({ person, size = 20 }: { person: Pick<PersonView, "name" | "hue">; size?: number }) => (
   <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-medium text-white select-none"
-    style={{ width: size, height: size, fontSize: Math.max(9, size * 0.42), background: `oklch(0.47 0.07 ${person.hue})` }}>{initials(person.name)}</span>
+    style={{ width: size, height: size, fontSize: Math.max(9, size * 0.42), background: `linear-gradient(145deg, oklch(0.58 0.1 ${person.hue}), oklch(0.42 0.08 ${person.hue}))` }}>{initials(person.name)}</span>
 );
 
 export const Empty = ({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) => (
-  <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-    <Icon size={22} className="text-ink-3" />
-    <h2 className="font-medium">{title}</h2>
+  <div className="flex flex-col items-center gap-2 px-6 py-20 text-center">
+    <span className="card mb-2 grid size-12 place-items-center text-ink-2"><Icon size={20} /></span>
+    <h2 className="text-lg font-semibold">{title}</h2>
     {children && <div className="max-w-sm text-ink-2">{children}</div>}
-    {action && <div className="mt-2">{action}</div>}
+    {action && <div className="mt-3">{action}</div>}
   </div>
 );
 
+/** A titled card. */
 export const Section = ({ title, note, aside, children, className, id }: { title: string; note?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; id?: string }) => (
-  <section id={id} className={cn("border-t border-line py-5", className)}>
-    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <div className="min-w-0"><h2 className="text-base font-semibold">{title}</h2>{note && <p className="text-ink-2">{note}</p>}</div>
+  <section id={id} className={cn("card p-5", className)}>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="min-w-0"><h2 className="text-base font-semibold">{title}</h2>{note && <p className="text-ink-3">{note}</p>}</div>
       {aside}
     </div>
     {children}
   </section>
 );
 
-export const Wordmark = () => (
-  <svg viewBox="0 0 32 32" width={20} height={20} aria-hidden className="shrink-0"><rect width="32" height="32" rx="7" className="fill-accent" /><path d="M6.5 17l4.5 5L20 10.5M15.5 20.5l1.5 1.5 9-11.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+/** A small rounded tile that holds an icon. */
+export const Tile = ({ icon: Icon, className, size = 32 }: { icon: LucideIcon; className?: string; size?: number }) => (
+  <span aria-hidden style={{ width: size, height: size }} className={cn("grid shrink-0 place-items-center rounded-lg border border-line bg-raised text-ink-2", className)}><Icon size={size / 2} /></span>
 );
+
+/** One number worth reading, with room for a small picture beside it. */
+export const Stat = ({ label, value, tone, children, className }: { label: string; value: ReactNode; tone?: Tone; children?: ReactNode; className?: string }) => (
+  <div className={cn("card flex min-w-0 items-end justify-between gap-4 px-5 py-4", className)}>
+    <div className="min-w-0"><p className="truncate text-ink-3">{label}</p><p className={cn("mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums", tone && TONE_TEXT[tone])}>{value}</p></div>
+    {children}
+  </div>
+);
+
+/** A ruling as the seal and a word. */
+export const Pill = ({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) => (
+  <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", TONE_SOFT[tone], TONE_TEXT[tone], className)}>{children}</span>
+);
+
+/** Two or three choices that swap what is shown. */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: ReactNode; name?: string; className?: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-lg border border-line bg-raised p-0.5">
+      {options.map((o) => (
+        <button key={o.id} type="button" title={o.name} aria-label={o.name} aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={cn("grid h-7 min-w-8 place-items-center rounded-md px-2 text-ink-3 transition-colors hover:text-ink max-md:h-9 max-md:min-w-10", value === o.id && "bg-selected text-ink shadow-[inset_0_1px_0_var(--c-sheen)]", o.className)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export { Wordmark } from "./seal";
