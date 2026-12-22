@@ -33,18 +33,16 @@ Running the case again sends a waiting payment again with the same `Idempotency-
 through our verifier (`verifier.release`), not a second `countersign.payment.execute`, because `one-run-per-ticket` already counted the ticket.
 After an unclear answer we never switch banks, not even after a later no, because the first try may have paid.
 
-## Rules
-
-Both projects carry this same list. The agent's project has only two of our tools and four that read mail.
+## Agent rules
 
 | Rule | What it stops |
 | --- | --- |
-| `allowed-tools`, `vault-tools` | any tool that is not on the lists |
+| `allowed-tools` | any tool that is not on the list |
 | `own-mailbox-only` | reading another mailbox |
 | `amount-above-zero` | negative amounts, which would lower the running totals |
 | `ticket-must-be-ours` | a ticket number our verifier never handed out |
 | `one-run-per-ticket` | using a ticket twice |
-| `approval-required`, `approval-must-be-ours` | paying without a person, or with a made-up approval |
+| `approval-required` | paying without a person. A made-up approval is stopped by our verifier, and again by the vault's `approval-must-be-ours` |
 | `daily-cap`, `vendor-weekly-cap`, `hourly-count` | more than $250,000 a day, $150,000 a week to one vendor, or 20 payments an hour, per company |
 
 The vault has its own limits: dollars only, $150,000 for one bank movement, $2,500,000 of transfers a day across all companies,
@@ -86,12 +84,16 @@ hosted app can carry them. `stripe-accounts.json` holds test account ids, not ke
   "missing required field". `swy.ts` points `SWYTCHCODE_BIN` at a two-line wrapper that adds the flag.
 - **The runtime blocks Node.** It uses `spawnSync`. Our own server has to answer the CLI during the call, so it would wait for itself
   until the timeout. `swy.ts` runs it in a worker thread. Checked inside a running Next.js 16.5 dev server.
-- **Rules belong to a workspace, not to a project.** Every call is checked against one signed copy of the rules per workspace. When our
-  two projects had different `policies.json` files, a hosted server ran the vault under the agent's rules and refused every bank call.
-  On a Mac that is logged in, the CLI saves the rules again on each switch, which hid the problem (82 versions in one day). Now both
-  files are identical and a test keeps them so. What keeps the bank away from the agent is its `tooling.json`, which has no bank tool.
-- **Two workspaces do not work either.** An approval recorded in one is unknown in the other, so `approval-must-be-ours` refused real approvals.
+- **Rules belong to a workspace, not to a project.** Every call is checked against one signed copy of the rules per workspace. When both
+  projects named one workspace, a hosted server ran the vault under the agent's rules and refused every bank call. On a Mac that is
+  logged in, the CLI saves the rules again on each switch, which hid the problem (82 versions in one day).
+- **The project's tool list does not keep a tool out.** We tried one shared set of rules. The agent's project then called
+  `stripe.transfer.create`, which was not in its `tooling.json`: the CLI fetched Stripe and added it by itself. Only the rules decide,
+  so the agent's workspace has no rule that allows a bank tool, and no bank key.
+- **An approval recorded in one workspace is unknown in another.** So the approval check sits where the money moves: the vault refuses
+  a transfer whose `metadata.approval_id` is not one it recorded. The agent's project only checks that an approval was named.
 - **Without a rules file and without a saved copy, the CLI allows every call.** `swy.ts` refuses to start when the file is missing.
+- **`!=` on a missing field is true for Swytchcode.** Our own evaluator said false, so the rules use `not` with `==`, which both read the same way.
 - **A header key needs `"auth": { "type": "api_key_header", "header_name": "x-vault-key" }`.** The public guide shows `api_key` with
   `header`, which sends `Authorization` instead.
 - **`--dry-run` prints that custom header in clear text** once the key is connected. Do not dry-run the `countersign` tools where output is kept.
