@@ -3,6 +3,7 @@
  * test mode and the real mailbox. It checks each of them first and says plainly which one is not ready.
  *   npm run demo          checks, builds, then serves http://localhost:3210
  *   npm run demo:check    the checks only
+ * The Reader runs on the computer in READER_SSH when that is set and answers, otherwise here.
  * Phone calls stay simulated.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -20,19 +21,34 @@ Object.assign(process.env, {
   READER_BASE_URL: `${READER}/v1`, READER_MODEL: "countersign-reader", AGENT_MODEL: "", DATABASE_URL: "", LOCAL_DB: "memory",
 });
 
-let reader: ChildProcess | null = null, app: ChildProcess | null = null;
-const stop = () => { app?.kill(); reader?.kill(); };
+let reader: ChildProcess | null = null, tunnel: ChildProcess | null = null, app: ChildProcess | null = null;
+// A second computer with a graphics card reads about twice as fast as a laptop, and leaves the laptop's memory for the recording.
+const { READER_SSH: far, READER_SSH_START: farStart, READER_SSH_STOP: farStop } = process.env;
+let stopped = false;
+const stop = () => {
+  if (stopped) return;
+  stopped = true;
+  app?.kill();
+  if (tunnel && farStop) spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", far!, farStop], { stdio: "ignore", timeout: 20_000 });
+  tunnel?.kill(); reader?.kill();
+};
 for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => { stop(); process.exit(0); });
 process.on("exit", stop);
 
 const up = () => fetch(`${READER}/health`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
 async function startReader() {
   if (await up()) return "already running";
+  if (far && farStart) {
+    tunnel = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-L", `${READER_PORT}:127.0.0.1:${READER_PORT}`, far, farStart], { stdio: "ignore" });
+    for (let i = 0; i < 40 && tunnel.exitCode === null; i++) { if (await up()) return "on the second computer"; await new Promise((r) => setTimeout(r, 1000)); }
+    tunnel.kill(); tunnel = null;
+    console.log("           The second computer did not answer, so the Reader runs here and will be slower.");
+  }
   if (!existsSync(GGUF)) throw new Error(`the model file is missing: ${GGUF}`);
   const log = path.join(tmpdir(), "countersign-reader.log"), out = openSync(log, "w");
   // The app sends one email at a time, so two slots are plenty and leave memory for the recording.
   reader = spawn("llama-server", ["-m", GGUF, "--alias", "countersign-reader", "--host", "127.0.0.1", "--port", String(READER_PORT), "-ngl", "99", "-c", "16384", "-np", "2", "--jinja", "--reasoning", "off", "--temp", "0"], { stdio: ["ignore", out, out] });
-  for (let i = 0; i < 90; i++) { if (await up()) return "started"; if (reader.exitCode !== null) break; await new Promise((r) => setTimeout(r, 1000)); }
+  for (let i = 0; i < 90; i++) { if (await up()) return "on this computer"; if (reader.exitCode !== null) break; await new Promise((r) => setTimeout(r, 1000)); }
   throw new Error(`it did not start. See ${log}`);
 }
 async function chat(base: string, key: string, model: string, messages: { role: string; content: string }[]) {
@@ -44,7 +60,7 @@ async function chat(base: string, key: string, model: string, messages: { role: 
 }
 
 const checks: [string, () => Promise<string>][] = [
-  ["Trained Reader, on this machine", async () => { const how = await startReader(); return `${how}, ${await chat(`${READER}/v1`, "none", "countersign-reader", [{ role: "user", content: `${READER_SYSTEM}\n\nFrom: a@b.example\nSubject: Lunch\n\nThanks for lunch.` }])}`; }],
+  ["Trained Reader", async () => { const how = await startReader(); return `${how}, ${await chat(`${READER}/v1`, "none", "countersign-reader", [{ role: "user", content: `${READER_SYSTEM}\n\nFrom: a@b.example\nSubject: Lunch\n\nThanks for lunch.` }])}`; }],
   ["Hosted agents, on Adaption", () => chat(process.env.ADAPTION_BASE_URL || "https://api.prod.adaptionlabs.ai/api/v1", process.env.ADAPTION_API_KEY ?? "", "gemma-4-31b-it", [{ role: "user", content: "Answer with one word: ready" }])],
   ["Swytchcode and Gmail", async () => { const a = await ownMailbox("vault"); if (!a) throw new Error("the mailbox in ALERT_TO did not answer"); return `connected to ${a}`; }],
   ["Stripe, test mode", async () => {
