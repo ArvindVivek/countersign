@@ -4,6 +4,8 @@ When an email asks your company to pay a bill or to send a vendor's money to a n
 
 **Live demo: https://countersign-hq.vercel.app** (no sign-up). The construction company in it is made up, its vendors are made up, the phone calls are simulated, and bank payments use Stripe test mode or a practice bank, so no real money can move.
 
+![A request to change Harbor Paving's bank account. Three things agree, and none of them count, because all of them came through a contact nobody confirmed.](docs/images/not-proven.png)
+
 I built it for Holiday Hacks by Open Source for AI, on the Swytchcode and Adaption Labs tracks.
 
 ## Try it in about 60 seconds
