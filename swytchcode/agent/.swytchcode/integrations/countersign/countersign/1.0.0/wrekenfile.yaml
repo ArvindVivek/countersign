@@ -1,0 +1,98 @@
+VERSION: 2.0.2
+DEFAULTS:
+  api_key: <API_KEY>
+  w_base_url: http://localhost:3000
+METHODS:
+  countersign.ticket.create:
+    SUMMARY: Ask the verifier for a one-time payment ticket
+    HTTP:
+      METHOD: POST
+      ENDPOINT: /api/vault/ticket
+      HEADERS:
+        Content-Type: application/json
+      CONTENT_TYPE: application/json
+      ACCEPT: application/json
+      BODYTYPE: json
+    SECURITY:
+    - apiKeyAuth:
+        type: apiKey
+        in: header
+        name: x-vault-key
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+    - case_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - workspace_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    RETURNS:
+    - RETURNTYPE: STRUCT(ticket_id)
+      RETURNVAR: result
+      STATUS: 200
+    CANONICAL_ID: countersign.ticket.create
+  countersign.payment.execute:
+    SUMMARY: Pay exactly what one ticket allows
+    HTTP:
+      METHOD: POST
+      ENDPOINT: /api/vault/execute
+      HEADERS:
+        Content-Type: application/json
+      CONTENT_TYPE: application/json
+      ACCEPT: application/json
+      BODYTYPE: json
+    SECURITY:
+    - apiKeyAuth:
+        type: apiKey
+        in: header
+        name: x-vault-key
+    EXECUTION:
+      KIND: http
+      MODE: sync
+    INPUTS:
+    - ticket_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - vendor_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - account_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - amount_cents:
+        TYPE: INT
+        REQUIRED: true
+        LOCATION: body
+    - workspace_id:
+        TYPE: STRING
+        REQUIRED: true
+        LOCATION: body
+    - needs_approval:
+        TYPE: BOOL
+        REQUIRED: true
+        LOCATION: body
+    - approval_id:
+        TYPE: STRING
+        REQUIRED: false
+        LOCATION: body
+    RETURNS:
+    - RETURNTYPE: STRUCT(payment_id)
+      RETURNVAR: result
+      STATUS: 200
+    CANONICAL_ID: countersign.payment.execute
+STRUCTS:
+  ticket_id:
+  - name: ticket_id
+    TYPE: STRING
+    REQUIRED: true
+  payment_id:
+  - name: payment_id
+    TYPE: STRING
+    REQUIRED: true

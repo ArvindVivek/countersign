@@ -1,0 +1,12 @@
+{
+  "methods": [
+    {
+      "canonical_id": "countersign.ticket.create",
+      "summary": "Ask the verifier for a one-time payment ticket"
+    },
+    {
+      "canonical_id": "countersign.payment.execute",
+      "summary": "Pay exactly what one ticket allows"
+    }
+  ]
+}
