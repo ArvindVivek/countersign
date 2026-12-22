@@ -14,7 +14,7 @@ I built it for Holiday Hacks by Open Source for AI, on the Swytchcode and Adapti
 4. Press "Call Dana". Her number is in the signed contract, she says they never changed banks, and the bill gets paid to the old account.
 5. If you have another minute, finish the story to watch the same trick work with the rule switched off and then get undone, or open the Attack lab and press "Run all 12".
 
-The public site makes real Swytchcode calls, so some steps can take longer there than they do on your own machine.
+The public site makes real Swytchcode calls, so some steps can take 5 to 20 seconds there. The guided story uses saved answers from the hosted model, while an email you write yourself in the Attack lab is read live.
 
 ## The idea
 
@@ -84,6 +84,7 @@ Please read these with their limits:
 - The middle row assumes a busy person approves 70% of requests on the agent's word. That number is my guess, and the loss runs from $42.3M at 25% to $159.7M at 100%.
 - All 60 frauds that beat Countersign are one case: an employee signs for work that was not done, so a real vendor is paid too early, at the account already on file.
 - The 420 honest requests it did not pay are also one case, where a real finance company takes over a vendor's bills and only the vendor's phone call backs it up.
+- Countersign asks people for about 21% more steps than the spending rules do. On its own the trusted call adds no safety in this test, because counting parties already stops those frauds; what the call does is let honest changes through.
 - With two trusted parties in the thief's hands, Countersign paid 2,580 of 10,800 frauds and lost $81.1M of $340.7M.
 - Reading mistakes are not counted here. On a separate small sample, the hosted Gemma model named the right kind of request on all 60 synthetic test emails and got 95.2% of the fields right.
 
