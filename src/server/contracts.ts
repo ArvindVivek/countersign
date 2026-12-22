@@ -31,20 +31,24 @@ export interface Verifier {
   issueTicket(workspaceId: string, caseId: string): Promise<{ ok: true; ticketId: string; fields: TicketFields } | { ok: false; ruleId: string; message: string }>;
   approve(workspaceId: string, ticketId: string, approverId: string, cardFingerprint: string): Promise<{ ok: true; approvalId: string } | { ok: false; ruleId: string; message: string }>;
   execute(workspaceId: string, req: ExecuteRequest): Promise<{ ok: true; paymentId: string } | { ok: false; ruleId: string; message: string }>;
+  /** Tries a payment that is still waiting at the bank once more. It carries the same bank key, so it cannot pay twice. */
+  release(workspaceId: string, paymentId: string): Promise<{ ok: true; paymentId: string } | { ok: false; ruleId: string; message: string }>;
 }
 
 /* ---------- engine (src/server/engine/index.ts) ---------- */
 export interface NewMessage {
   channel?: "email" | "portal"; fromName: string; fromAddr: string; subject: string; body: string;
   attachments?: { name: string; text: string }[]; receivedAt?: string; gmailId?: string | null;
+  /** False when the mail service could not confirm the sending address. Left out for practice email. */
+  senderVerified?: boolean | null;
 }
 export interface Engine {
   /** Stores the message, runs the graph until it needs a person or finishes. caseId is null for mail that asks for nothing. */
   ingestMessage(workspaceId: string, msg: NewMessage): Promise<{ messageId: string; caseId: string | null }>;
   /** Runs or resumes the graph from what the database says. Safe to call twice. */
   runCase(workspaceId: string, caseId: string): Promise<void>;
-  /** A person records a call to a contact. The caller may not be the requester or later the approver. */
-  logCall(workspaceId: string, input: { caseId: string; contactId: string; callerId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string }): Promise<ActionResult>;
+  /** A person records a call to a contact. The caller may not be the requester or later the approver. A number our staff added needs `checkedSource`: the caller looked it up there too. */
+  logCall(workspaceId: string, input: { caseId: string; contactId: string; callerId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string; checkedSource?: boolean }): Promise<ActionResult>;
   /** Staff add a number they found themselves, when there is none we trust. Someone else has to make the call. */
   addNumber(workspaceId: string, input: { caseId: string; personId: string; phone: string; source: PhoneSource; where?: string }): Promise<ActionResult>;
   approveTicket(workspaceId: string, input: { caseId: string; approverId: string; cardFingerprint: string }): Promise<ActionResult>;

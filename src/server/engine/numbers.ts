@@ -1,18 +1,19 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { trustedPhone } from "@/core/chain";
 import { CHANGES_CONTROL, type ContactOrigin } from "@/core/types";
 import { db } from "@/db/client";
-import { contacts, journal, messages } from "@/db/schema";
+import { cases, contacts, evidence, journal, messages, workspaces } from "@/db/schema";
 import type { ActionResult, PhoneSource } from "@/server/contracts";
 import { newId } from "@/server/ids";
-import { getCase, getPerson, isOpen, load, note } from "./store";
+import { record } from "@/server/journal";
+import { getCase, getPerson, isOpen, load } from "./store";
 
 const no = (message: string): ActionResult => ({ ok: false, message });
-const SOURCE: Record<PhoneSource, { origin: ContactOrigin; text: string }> = {
-  license_list: { origin: "independent", text: "state license list" },
-  directory: { origin: "independent", text: "public business directory" },
-  contract: { origin: "contract", text: "signed contract" },
-  in_person: { origin: "in_person", text: "given in person" },
+const SOURCE: Record<PhoneSource, { origin: ContactOrigin; text: string; found: string }> = {
+  license_list: { origin: "independent", text: "state license list", found: "found this number on the state license list" },
+  directory: { origin: "independent", text: "public business directory", found: "found this number in a public business directory" },
+  contract: { origin: "contract", text: "signed contract", found: "found this number in the signed contract" },
+  in_person: { origin: "in_person", text: "given in person", found: "was given this number in person" },
 };
 /** Paper and a face are fine even when the email shows the same number. A web search may just lead back to the sender's own page. */
 const MAY_MATCH_EMAIL: PhoneSource[] = ["contract", "in_person"];
@@ -27,6 +28,8 @@ export function toE164(typed: string): string | null {
 
 /** The person who looked the number up. They could have planted it, so they may not also be the one who calls it. */
 export async function whoAdded(ws: string, contactId: string): Promise<string | null> {
+  const [listed] = await (await db()).select({ by: evidence.actorId }).from(evidence).where(and(eq(evidence.workspaceId, ws), eq(evidence.kind, "listing"), eq(evidence.contactId, contactId))).limit(1);
+  if (listed?.by) return listed.by;
   const rows = await (await db()).select({ actor: journal.actor, data: journal.data }).from(journal).where(and(eq(journal.workspaceId, ws), eq(journal.type, "number_added")));
   return rows.find((r) => r.data.contactId === contactId)?.actor ?? null;
 }
@@ -41,7 +44,10 @@ export async function addNumber(ws: string, i: { caseId: string; personId: strin
   const s = await load(ws, c.id);
   if (!s.ownerId) return no("We do not know who this request is about yet.");
   if (person.id === s.claim.requesterId) return no(`${person.name} asked for this change, so someone else has to find the number.`);
-  if (trustedPhone(s.ownerId, s.contacts)) return no(`We already have a number we trust for ${s.who}. Call that one.`);
+  // One person's word is not enough for a company we have never met. Someone else has to be able to find the number too.
+  if (c.kind === "new_vendor" && i.source === "in_person") return no("For a new vendor, use a number that someone else here can look up too.");
+  const enough = no(`We already have a number we trust for ${s.who}. Call that one.`);
+  if (trustedPhone(s.ownerId, s.contacts)) return enough;
 
   const d = await db();
   const [known, mail] = await Promise.all([
@@ -53,8 +59,22 @@ export async function addNumber(ws: string, i: { caseId: string; personId: strin
   const last10 = value.slice(-10), sent = JSON.stringify(mail).replace(/[\s().+-]/g, "");
   if (!MAY_MATCH_EMAIL.includes(i.source) && sent.includes(last10)) return no("This is the number in the request itself, so the sender could answer it. Find a number somewhere they do not control.");
 
-  const { origin, text } = SOURCE[i.source], id = newId("ct");
-  await d.insert(contacts).values({ id, workspaceId: ws, ownerId: s.ownerId, channel: "phone", value, label: `${s.who}, ${text}`, origin, state: "trusted", validFrom: s.at });
-  await note(ws, c.id, person.id, "number_added", `${person.name} added a phone number for ${s.who} from: ${text}`, { contactId: id, source: i.source, where: i.where?.trim() || null });
-  return { ok: true, message: `Saved. Now someone other than ${person.name} has to call it.` };
+  const { origin, text, found } = SOURCE[i.source], id = newId("ct"), ownerId = s.ownerId;
+  const refused = await d.transaction(async (tx) => {
+    // Two numbers saved at once would leave one without a known finder, so the check and the save happen under the lock.
+    await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, ws)).for("update");
+    const [still] = await tx.select({ status: cases.status }).from(cases).where(and(eq(cases.workspaceId, ws), eq(cases.id, c.id)));
+    if (!still || !isOpen(still)) return no("This case is already closed.");
+    if (trustedPhone(ownerId, await tx.select().from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.ownerId, ownerId))).orderBy(asc(contacts.validFrom)))) return enough;
+    await tx.insert(contacts).values({ id, workspaceId: ws, ownerId, channel: "phone", value, label: `${s.who}, ${text}`, origin, state: "trusted", validFrom: s.at });
+    // For a new vendor the listing is part of the proof. For anyone else it only says who found the number.
+    await tx.insert(evidence).values({
+      id: newId("ev"), workspaceId: ws, caseId: c.id, factKey: c.kind === "new_vendor" ? c.factKey : `${ownerId}.phone=${id}`, kind: "listing", label: `${person.name} ${found}`,
+      result: "confirmed", forgers: [`employee:${person.id}`], contactId: id, actorId: person.id, at: s.at, detail: i.where?.trim() || null,
+    });
+    return null;
+  });
+  if (refused) return refused;
+  await record(ws, { caseId: c.id, actor: person.id, type: "number_added", title: `${person.name} added a phone number for ${s.who} from: ${text}`, data: { contactId: id, source: i.source, where: i.where?.trim() || null } });
+  return { ok: true, message: `Saved. Now someone other than ${person.name} has to look it up too and call it.` };
 }

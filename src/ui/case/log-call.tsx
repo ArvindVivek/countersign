@@ -21,11 +21,12 @@ const OUTCOMES: { id: Outcome; label: string; icon: typeof Check; tone: string }
 export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; open: boolean; onOpenChange: (v: boolean) => void }) {
   const { shell } = useShell();
   const requester = data.claim.requesterId;
-  const foundBy = data.timeline.find((e) => e.type === "number_added")?.actor;
+  const foundBy = (data.evidence.find((e) => e.kind === "listing" && e.contactId === data.callContact?.id)?.actorId) ?? data.timeline.find((e) => e.type === "number_added")?.actor;
   const able = shell.people.filter((p) => p.id !== requester && p.id !== foundBy);
   // The approver should stay free, so payables is the natural first choice.
   const [caller, setCaller] = useState((able.find((p) => p.role === "payables") ?? able[0])?.id ?? "");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [checked, setChecked] = useState(false);
   const [act, busy] = useAct();
   const c = data.callContact;
   if (!c) return null;
@@ -34,7 +35,8 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
   // The server records whoever is acting as the caller, so step into their place for this one entry and back.
   const save = async (note: string) => {
     if (caller !== me) await actAs(caller);
-    try { return await logCall({ caseId: data.row.id, contactId: c.id, outcome: outcome!, note: note || undefined }); }
+    const entry = { caseId: data.row.id, contactId: c.id, outcome: outcome!, note: note || undefined, checkedSource: foundBy ? checked : undefined };
+    try { return await logCall(entry); }
     finally { if (caller !== me) await actAs(me); }
   };
   return (
@@ -47,6 +49,13 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
         </div>
         {bad && (
           <p className="flex items-start gap-2 text-bad"><Ban size={16} className="mt-0.5" /><span><s className="tabular-nums">{phone(bad)}</s> <span className="font-medium">Do not use. It came from the sender.</span></span></p>
+        )}
+        {data.row.kind === "contact_change" && <p className="text-ink-2">Read them every new detail: <span className="font-medium break-words text-ink">{data.row.title}</span></p>}
+        {foundBy && (
+          <label className="flex cursor-pointer items-start gap-2 rounded-md border border-line-strong px-3 py-2 has-checked:border-accent-ink has-checked:bg-accent-soft max-md:min-h-10">
+            <input type="checkbox" required checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent-ink" />
+            <span>I looked this number up there myself<span className="block text-xs text-ink-3">{shell.people.find((p) => p.id === foundBy)?.name ?? "Someone here"} added it. Two people have to find the same number.</span></span>
+          </label>
         )}
         <fieldset>
           <legend className="mb-1 text-ink-2">Who called</legend>
@@ -70,7 +79,7 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
           </div>
         </fieldset>
         <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">What they said (optional)</span><textarea name="note" rows={2} className={field} placeholder="For example: we have not changed banks" /></label>
-        <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy} disabled={!outcome}>Log the call</Button></div>
+        <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy} disabled={!outcome || (!!foundBy && !checked)}>Log the call</Button></div>
       </form>
     </Dialog>
   );

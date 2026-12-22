@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Banknote, Building2, CircleCheck, CircleDashed, CircleHelp, CircleX, ContactRound, FileText, Globe, Hourglass, Mail, Paperclip,
+  ArrowLeftRight, Banknote, Building2, CircleCheck, CircleDashed, CircleHelp, CircleX, ContactRound, FileText, Globe, Hourglass, Mail, NotebookTabs, Paperclip,
   Phone, PhoneCall, PackageCheck, History, ShieldAlert, ScrollText, ShoppingCart, UserRound, WalletCards, type LucideIcon,
 } from "lucide-react";
 import type { CaseStatus, EvidenceKind, Party, PartyKind, RequestKind, Ruling, RulingResult } from "@/core/types";
@@ -64,5 +64,5 @@ export const partyValue = (p: Party) => p.slice(p.indexOf(":") + 1);
 
 export const EVIDENCE_ICON: Record<EvidenceKind, LucideIcon> = {
   email: Mail, attachment: Paperclip, portal_entry: Globe, phone_call: PhoneCall, purchase_order: ShoppingCart, receipt: PackageCheck,
-  payment_history: History, contract: ScrollText, receipt_check: Banknote,
+  payment_history: History, contract: ScrollText, receipt_check: Banknote, listing: NotebookTabs,
 };

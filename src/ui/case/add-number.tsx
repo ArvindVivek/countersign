@@ -24,7 +24,7 @@ export function AddNumberDialog({ data, open, onOpenChange }: { data: CaseView; 
         <fieldset>
           <legend className="mb-1 text-ink-2">Where you found it</legend>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {SOURCES.map((s) => (
+            {SOURCES.filter((s) => data.row.kind !== "new_vendor" || s.id !== "in_person").map((s) => (
               <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 py-2 has-checked:border-accent-ink has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-accent-ink max-md:min-h-10">
                 <input type="radio" name="source" value={s.id} checked={source === s.id} onChange={() => setSource(s.id)} className="sr-only" />{s.label}
               </label>
@@ -32,7 +32,7 @@ export function AddNumberDialog({ data, open, onOpenChange }: { data: CaseView; 
           </div>
         </fieldset>
         <label className="grid grid-cols-1 gap-1"><span className="text-ink-2">Link or page (optional)</span><input name="where" maxLength={300} className={field} /></label>
-        <p className="text-xs text-ink-3">Someone else has to make the call.</p>
+        <p className="text-xs text-ink-3">Someone else has to look the number up there too, and make the call.</p>
         <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Save the number</Button></div>
       </form>
     </Dialog>

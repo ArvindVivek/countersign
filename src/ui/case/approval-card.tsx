@@ -17,7 +17,8 @@ export function ApprovalCard({ card, row }: { card: CardView; row: CaseRow }) {
   return (
     <div className="@container overflow-hidden rounded-lg border border-line-strong">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line px-4 py-3">
-        <p className="text-base font-medium">{card.headline}</p>
+        <p className="min-w-0 text-base font-medium break-words">{card.headline}</p>
+        {row.kind === "contact_change" && <p className="w-full min-w-0 break-words text-ink-2">Everything this would add: {row.title}</p>}
       </div>
       {goesTo && (
         <div className="flex gap-4 border-b border-line px-4 py-3 @max-[420px]:flex-col">

@@ -216,11 +216,12 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
     gate("countersign.payment.execute", sentAt, "Paid.", {
       ticket_id: ticketId, vendor_id: id(b.v.id), account_id: acc.id, amount_cents: b.cents, workspace_id: ws, needs_approval: needsApproval, ...(needsApproval && { approval_id: id(`apr_${n}`) }),
     });
-    const paymentId = id(`pay_${n}`);
+    // Luis made the calls behind the changed accounts, so someone else asks whether that money arrived.
+    const paymentId = id(`pay_${n}`), asker = acc.caseId ? "per_priya" : "per_luis";
     rows.payments.push({ id: paymentId, workspaceId: ws, caseId: id(caseId), ticketId, vendorId: id(b.v.id), accountId: acc.id, amountCents: b.cents, state: "arrived", rail: "practice_bank", externalId: `pb_${sha(`pay${n}`).slice(0, 14)}`, payoutId: null, sentAt, checkDueAt: at(workday(b.day, 1), 10) });
     log(sentAt, id(caseId), "swytchcode", "paid", `${usd(b.cents)} sent to the account ending ${acc.last4}`, { paymentId });
-    rows.evidence.push({ id: `${id(caseId)}_arrived`, workspaceId: ws, caseId: id(caseId), factKey: `${paymentId}.arrived`, kind: "receipt_check", label: `${b.v.name} says the money arrived`, result: "confirmed", forgers: [tel(b.v.phone), emp("per_luis")], contactId: id(`ct_${b.v.id}_phone`), recordedCall: true, actorId: id("per_luis"), at: arrivedAt, detail: null });
-    log(arrivedAt, id(caseId), id("per_luis"), "arrived", `Luis Ferreira asked ${b.v.name} on the contract number: the money arrived`, { paymentId });
+    rows.evidence.push({ id: `${id(caseId)}_arrived`, workspaceId: ws, caseId: id(caseId), factKey: `${paymentId}.arrived`, kind: "receipt_check", label: `${b.v.name} says the money arrived`, result: "confirmed", forgers: [tel(b.v.phone), emp(asker)], contactId: id(`ct_${b.v.id}_phone`), recordedCall: true, actorId: id(asker), at: arrivedAt, detail: null });
+    log(arrivedAt, id(caseId), id(asker), "arrived", `${PEOPLE.find((x) => x.id === asker)!.name} asked ${b.v.name} on the contract number: the money arrived`, { paymentId });
   }
 
   /* 38 paid bills across 16 weeks, plus one the site manager refused. */
@@ -327,13 +328,14 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
         read: { kind: "new_vendor", vendorName: o.name, bankName: o.bank, accountLast4: o.last4, quotes: [{ field: "accountLast4", quote: `ending ${o.last4}` }] },
       },
       plan: o.open ? { action: "check_more", why: "A new vendor always needs a call to a number we found ourselves.", by: "code" } : { action: "reject", why: "The real company says it never contacted us.", by: "planner" },
-      summary: o.open ? "The papers look fine, but they all came from one mailbox. Rosa found their number in the state license list. Someone needs to call it." : "Rejected. We called the number in the state license list. The real company had never heard of this request.",
+      summary: o.open ? "The papers look fine, but the company sent them itself. Rosa found their number on the state license list. Someone else needs to look it up there too and call it." : "Rejected. We called the number in the state license list. The real company had never heard of this request.",
       evidence: [
-        emailEvidence(o.mailbox, opened, `${o.person} asked by email`, null), emailEvidence(o.mailbox, opened, "Attached tax form and insurance papers", null, "attachment"),
+        // The papers are the request itself, so they never count as proof of it.
+        { ...emailEvidence(o.mailbox, opened, `${o.person} asked by email`, null), result: "nothing" }, { ...emailEvidence(o.mailbox, opened, "Attached tax form and insurance papers", null, "attachment"), result: "nothing" },
+        { kind: "listing", label: "Rosa Delgado found this number on the state license list", result: "confirmed", forgers: [emp("per_rosa")], at: plusMin(opened, 90), contactId: id(ct), actorId: id("per_rosa") },
         ...(o.open ? [] : [call({ contactId: ct, number: o.realPhone, caller: "per_luis", when: plusMin(opened, 180), result: "denied", label: `Luis Ferreira called ${o.name} on the license list number and they said no`, detail: "The office manager said nobody there had written to us." })]),
       ],
     });
-    log(plusMin(opened, 90), id(o.caseId), id("per_rosa"), "contact_found", `Found a phone number for ${o.name} in the state license list`, { contactId: id(ct) });
     if (!o.open) log(closed, id(o.caseId), id("per_luis"), "rejected", `Rejected ${o.name}`);
   }
   newVendor({ caseId: "case_vendor_coastal", vendorId: "ven_coastal", name: "Coastal Equipment Rental", trade: "Equipment rental", person: "Brent Alcott", mailbox: "setup@coastal-equipment-rentals.com", day: "2026-07-28", bank: "Quickline Bank", last4: "6093", realPhone: phone("0177"), found: "Coastal Equipment Rental, state license list", open: false });

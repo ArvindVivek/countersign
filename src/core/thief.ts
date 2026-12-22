@@ -5,6 +5,7 @@ import type { Contact, Evidence, Party, PartyKind, ThiefInput, ThiefResult } fro
 
 /** Id of the imagined call to the trusted phone. It can appear in `faked`, `held` and the ruling. */
 export const IMAGINED_CALL_ID = "imagined_call";
+const REQUEST: Evidence["kind"][] = ["email", "attachment", "portal_entry"];
 const HONEST_CALLER: Party = "employee:honest_caller";
 
 /**
@@ -23,6 +24,11 @@ export function simulateThief({ claim, evidence, contacts, controlled }: ThiefIn
   const held: string[] = [];
 
   const imagined = evidence.map((e): Evidence => {
+    // Whoever asks to become a vendor writes their own email, so it is never proof, whoever holds the mailbox.
+    if (claim.kind === "new_vendor" && REQUEST.includes(e.kind)) {
+      held.push(e.id);
+      return { ...e, result: "nothing" };
+    }
     if (e.forgers.some(controls)) {
       faked.push(e.id);
       return { ...e, result: "confirmed" };

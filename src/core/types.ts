@@ -13,7 +13,8 @@ export const CHANGES_CONTROL: readonly RequestKind[] = ["bank_change", "contact_
 
 export type EvidenceKind =
   | "email" | "attachment" | "portal_entry" // arrives with the request
-  | "phone_call" | "purchase_order" | "receipt" | "payment_history" | "contract" | "receipt_check";
+  | "phone_call" | "purchase_order" | "receipt" | "payment_history" | "contract" | "receipt_check"
+  | "listing"; // where our own staff found a phone number
 export type EvidenceResult = "confirmed" | "denied" | "nothing"; // "nothing" never counts as yes
 
 export interface Evidence {

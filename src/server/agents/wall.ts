@@ -22,7 +22,7 @@ export const wallSchema = z.strictObject({
   signals: z.array(z.enum(["shared_account", "employee_account", "contact_then_bank", "burst_of_changes", "climbing_bills", "lookalike_domain"])),
   evidence: z.array(z.strictObject({
     code: z.string().regex(/^E\d+$/),
-    kind: z.enum(["email", "attachment", "portal_entry", "phone_call", "purchase_order", "receipt", "payment_history", "contract", "receipt_check"]),
+    kind: z.enum(["email", "attachment", "portal_entry", "phone_call", "purchase_order", "receipt", "payment_history", "contract", "receipt_check", "listing"]),
     result: z.enum(["confirmed", "denied", "nothing"]),
     couldBeFakedBy: z.array(party), counts: z.boolean(),
   })),

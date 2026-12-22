@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { traceChain } from "@/core/chain";
 import { CHANGES_CONTROL } from "@/core/types";
 import { db } from "@/db/client";
-import { evidence, messages } from "@/db/schema";
+import { cases, evidence, messages, workspaces } from "@/db/schema";
 import type { ActionResult, Engine } from "@/server/contracts";
 import { verifier } from "@/server/gateway/verifier";
 import { newId } from "@/server/ids";
@@ -51,7 +51,7 @@ export const engine: Engine = {
     const messageId = newId("msg");
     await d.insert(messages).values({
       id: messageId, workspaceId: ws, channel: msg.channel ?? "email", fromName: msg.fromName.trim(), fromAddr: msg.fromAddr.trim(), toAddr: INBOX,
-      subject: msg.subject, body: msg.body, attachments: msg.attachments ?? [], receivedAt: msg.receivedAt ?? (await now(ws)), gmailId: msg.gmailId ?? null,
+      subject: msg.subject, body: msg.body, attachments: msg.attachments ?? [], receivedAt: msg.receivedAt ?? (await now(ws)), gmailId: msg.gmailId ?? null, senderVerified: msg.senderVerified ?? null,
     });
     // Reading and opening a case is one at a time per workspace, so the same invoice sent twice at once cannot open two cases.
     const end = await oneAtATime(`ingest:${ws}`, () => caseGraph.invoke({ ws, messageId }));
@@ -74,15 +74,26 @@ export const engine: Engine = {
 
     const addedBy = await whoAdded(ws, contact.id);
     if (addedBy === caller.id) return no(`${caller.name} found this number, so someone else has to make the call.`);
+    if (addedBy && !i.checkedSource) return no(`${(await getPerson(ws, addedBy))?.name ?? "Someone here"} added this number. Look it up there yourself before you call, then confirm that you did.`);
 
     const trusted = traceChain(contact.id, s.contacts).unbroken;
     const said = { confirmed: "and they said yes", denied: "and they said no", no_answer: "but nobody answered" }[i.outcome];
     const label = `${caller.name} called ${contact.label.replace(/^([^,]+), (.+)$/, "$1 ($2)")} ${said}`;
-    await (await db()).insert(evidence).values({
-      id: newId("ev"), workspaceId: ws, caseId: c.id, factKey: c.factKey, kind: "phone_call", label, result: i.outcome === "no_answer" ? "nothing" : i.outcome,
-      forgers: [`phone:${contact.value}`, `employee:${caller.id}`, ...(addedBy ? [`employee:${addedBy}` as const] : [])], contactId: contact.id, recordedCall: i.outcome !== "no_answer", actorId: caller.id, at: s.at, detail: i.note ?? null,
+    // On a new vendor the finder already stands behind the listing. Elsewhere there is no such item, so they are named here.
+    const finder = addedBy && c.kind !== "new_vendor" ? [`employee:${addedBy}` as const] : [];
+    const saved = await (await db()).transaction(async (tx) => {
+      // The change is applied under the same lock, so an answer either counts before that or is refused as too late.
+      await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, ws)).for("update");
+      const [still] = await tx.select({ status: cases.status }).from(cases).where(and(eq(cases.workspaceId, ws), eq(cases.id, c.id)));
+      if (!still || !isOpen(still)) return false;
+      await tx.insert(evidence).values({
+        id: newId("ev"), workspaceId: ws, caseId: c.id, factKey: c.factKey, kind: "phone_call", label, result: i.outcome === "no_answer" ? "nothing" : i.outcome,
+        forgers: [`phone:${contact.value}`, `employee:${caller.id}`, ...finder], contactId: contact.id, recordedCall: i.outcome !== "no_answer", actorId: caller.id, at: s.at, detail: i.note ?? null,
+      });
+      return true;
     });
-    await record(ws, { caseId: c.id, actor: caller.id, type: "call", title: label, data: { contactId: contact.id, outcome: i.outcome, trusted } });
+    if (!saved) return no("This case was closed before your call was saved. If they said no, tell the controller now.");
+    await record(ws, { caseId: c.id, actor: caller.id, type: "call", title: label, data: { contactId: contact.id, outcome: i.outcome, trusted, ...(addedBy && { checkedSource: true }) } });
     await runCase(ws, c.id);
     if (i.outcome === "no_answer") return { ok: true, message: "Saved. Nobody answered, so nothing changes yet." };
     if (!trusted) return { ok: true, message: "Saved, but it does not count. That number was never confirmed through one we already trusted." };
@@ -129,12 +140,9 @@ export const engine: Engine = {
   async rejectCase(ws, i) {
     const [c, person] = await Promise.all([getCase(ws, i.caseId), getPerson(ws, i.personId)]);
     if (!c || !person) return no("We could not find that case or person.");
-    if (!isOpen(c)) return no("This case is already closed.");
     const why = i.note?.trim() || `${person.name} rejected it.`;
-    await oneAtATime(c.id, async () => {
-      await updateCase(ws, c.id, { plan: { action: "reject", why, by: "code" }, summary: `${person.name} rejected this request. No money moved.` });
-      await rejectChange(await load(ws, c.id), person.id, why);
-    });
+    const refused = await oneAtATime(c.id, async () => rejectChange(await load(ws, c.id), person.id, why, `${person.name} rejected this request. No money moved.`));
+    if (refused) return no(refused);
     await wakeBills(ws, c.id);
     return { ok: true, message: "Rejected. No money moved." };
   },

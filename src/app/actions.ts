@@ -112,9 +112,9 @@ export async function runCase(caseId: string): Promise<ActionResult> {
     await (await engine()).runCase(ws, id.parse(caseId)); return yes("Checked again.");
   });
 }
-export async function logCall(input: { caseId: string; contactId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string }): Promise<ActionResult> {
+export async function logCall(input: { caseId: string; contactId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string; checkedSource?: boolean }): Promise<ActionResult> {
   return run("logCall", async ({ ws, me }) => {
-    const v = z.object({ caseId: id, contactId: id, outcome: z.enum(["confirmed", "denied", "no_answer"]), note }).parse(input);
+    const v = z.object({ caseId: id, contactId: id, outcome: z.enum(["confirmed", "denied", "no_answer"]), note, checkedSource: z.boolean().optional() }).parse(input);
     return (await engine()).logCall(ws, { ...v, callerId: me });
   });
 }
