@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["langsmith", "@electric-sql/pglite", "@swytchcode/runtime"],
   // Files read by path at run time, which the build cannot see for itself.
   outputFileTracingIncludes: {
-    "/**": ["./swytchcode/**/*", "./fixtures/llm/**/*", "./drizzle/**/*", "./bench/results/*.json", "./node_modules/@swytchcode/runtime/**/*", "./node_modules/swytchcode-cli-linux-x64/**/*"],
+    "/**": ["./swytchcode/**/*", "./fixtures/llm/**/*", "./drizzle/**/*", "./bench/results/*.json", "./node_modules/@swytchcode/runtime/**/*", "./node_modules/zod/**/*", "./node_modules/swytchcode-cli-linux-x64/**/*"],
   },
   turbopack: {
     rules: {
