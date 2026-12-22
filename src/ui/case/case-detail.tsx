@@ -43,8 +43,9 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
               {pane && <Tip text="Open the full page" keys={["↵"]}><Link href={`/app/requests/${row.number}`} aria-label="Open the full page" className="grid size-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink"><Maximize2 size={14} /></Link></Tip>}
             </div>
           </header>
-          <div className={cn("mb-5", !pane && "@min-[980px]:hidden")}><Facts data={data} inline /></div>
           <ProofBench key={caseId} data={data} onLogCall={canCall ? () => setCalling(true) : undefined} />
+          {/* The ruling and its lanes come first; the plain facts can wait a scroll. */}
+          <div className={cn("mt-6 border-t border-line pt-5", !pane && "@min-[980px]:hidden")}><Facts data={data} inline /></div>
           <div className="mt-6">
             {owned.length > 0 && <Section title={`How we know ${row.vendorName}`} note="A new contact only counts if we confirmed it through one we already trusted."><ContactChain contacts={owned} callId={data.callContact?.id} /></Section>}
             {data.card && <Section title="Where the money would go" note="Worked out on a copy of the books, not from what the email says."><ApprovalCard card={data.card} row={row} /></Section>}

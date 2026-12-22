@@ -18,20 +18,20 @@ export function ContactChain({ contacts, callId }: { contacts: Contact[]; callId
   return (
     <div className="@container">
       {firstBad && <p className="mb-3 flex items-start gap-1.5 text-warn"><Unlink size={14} className="mt-[3px]" /><span>Never confirmed through {trusted ? phone(trusted.value) : "a contact we already trusted"}. Broken since {dayYear(firstBad.validFrom)}.</span></p>}
-      <ol className="quiet-scroll flex overflow-x-auto pb-1 max-md:flex-col">
+      <ol className="quiet-scroll flex overflow-x-auto pb-1 @max-[699px]:flex-col">
         {list.map((c, i) => {
           const ok = links.get(c.id)!.unbroken;
           const own = links.get(c.id)!.links[0];
           const Icon = c.channel === "phone" ? Phone : Mail;
           const pointed = anyBroken && c.id === callTo;
           return (
-            <li key={c.id} className="flex min-w-0 flex-1 max-md:flex-none md:min-w-[172px] md:flex-col">
-              <div className="flex items-center max-md:w-8 max-md:flex-col">
+            <li key={c.id} className="flex min-w-0 flex-1 @max-[699px]:flex-none @min-[700px]:min-w-[172px] @min-[700px]:flex-col">
+              <div className="flex items-center @max-[699px]:w-8 @max-[699px]:flex-col">
                 {i > 0 && <Segment ok={ok} />}
                 <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border bg-surface", ok ? "border-ok text-ok" : "border-dashed border-warn text-warn")}><Icon size={14} /></span>
-                {i < list.length - 1 && <span className={cn("max-md:w-0 max-md:flex-1 max-md:border-l md:h-0 md:flex-1 md:border-t", links.get(list[i + 1].id)!.unbroken ? "border-ok" : "border-dashed border-line-strong")} />}
+                {i < list.length - 1 && <span className={cn("flex-1 @max-[699px]:w-0 @max-[699px]:border-l @min-[700px]:h-0 @min-[700px]:border-t", links.get(list[i + 1].id)!.unbroken ? "border-ok" : "border-dashed border-line-strong")} />}
               </div>
-              <div className="min-w-0 pt-1.5 pr-4 pb-3 max-md:pt-0.5 max-md:pl-2 md:pb-0">
+              <div className={cn("min-w-0 pt-1.5 pr-4 pb-3 @max-[699px]:pl-2 @min-[700px]:pb-0", i === 0 ? "@max-[699px]:pt-1" : ok ? "@max-[699px]:pt-4" : "@max-[699px]:pt-10")}>
                 <p className={cn("break-words", c.channel === "phone" && "num")}>{phone(c.value)}</p>
                 <p className="text-ink-2">{c.label}</p>
                 <p className="text-xs text-ink-3">{dayYear(c.validFrom)}{c.validTo && ` to ${dayYear(c.validTo)}`}</p>
@@ -47,8 +47,8 @@ export function ContactChain({ contacts, callId }: { contacts: Contact[]; callId
 }
 
 const Segment = ({ ok }: { ok: boolean }) =>
-  ok ? <span className="border-ok max-md:h-3 max-md:border-l md:w-6 md:border-t" /> : (
-    <svg viewBox="0 0 36 20" width={36} height={20} className="shrink-0 text-warn max-md:rotate-90" role="img" aria-label="Broken link">
+  ok ? <span className="border-ok @max-[699px]:h-3 @max-[699px]:border-l @min-[700px]:w-6 @min-[700px]:border-t" /> : (
+    <svg viewBox="0 0 36 20" width={36} height={20} className="shrink-0 text-warn @max-[699px]:my-2 @max-[699px]:rotate-90" role="img" aria-label="Broken link">
       <path d="M0 10h9l3-5M36 10h-9l-3 5M16 3l1 4M20 17l-1-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );

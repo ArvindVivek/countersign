@@ -91,8 +91,8 @@ const overlap = (a: Placed, b: Placed) => a.from < b.from + b.span && b.from < a
 function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   const n = bench.lanes.length;
   return (
-    <div className="quiet-scroll hidden overflow-x-auto rounded-lg border border-line @min-[560px]:block">
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(148px, 1fr))`, gridTemplateRows: `auto repeat(${bench.rows}, auto) minmax(8px, 1fr)` }}>
+    <div className="quiet-scroll hidden overflow-x-auto rounded-lg border border-line @min-[460px]:block">
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(132px, 1fr))`, gridTemplateRows: `auto repeat(${bench.rows}, auto) minmax(8px, 1fr)` }}>
         {bench.lanes.map((l, i) => (
           <div key={l.key} aria-hidden style={{ gridColumn: i + 1, gridRow: "1 / -1" }} className={cn("transition-colors duration-150", i > 0 && "border-l border-line", held.includes(l.key) ? "bg-risk-soft" : "bg-raised")}><i className={cn("block h-[3px] transition-colors", held.includes(l.key) ? "bg-risk" : PARTY[partyKind(l.party)].bg)} /></div>
         ))}
@@ -110,7 +110,7 @@ function Wide({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
 
 function Narrow({ bench, sim, held, toggle, onLogCall, data }: LayoutProps) {
   return (
-    <div className="divide-y divide-line overflow-hidden rounded-lg border border-line @min-[560px]:hidden">
+    <div className="divide-y divide-line overflow-hidden rounded-lg border border-line @min-[460px]:hidden">
       {bench.lanes.map((l, i) => {
         const mine = bench.placed.filter((p) => p.from === i);
         const linked = bench.placed.filter((p) => p.from < i && i < p.from + p.span);
@@ -134,7 +134,8 @@ function LaneHead({ lane, on, onToggle }: { lane: Lane; on: boolean; onToggle: (
   const p = PARTY[partyKind(lane.party)];
   return (
     <div className="flex h-full flex-col justify-between gap-2">
-      <div className="flex items-start gap-2">
+      {/* In a narrow lane the icon goes on top, so a phone number still fits on one line. */}
+      <div className="flex items-start gap-2 @min-[460px]:@max-[640px]:flex-col @min-[460px]:@max-[640px]:gap-1.5">
         <span className={cn("grid size-6 shrink-0 place-items-center rounded-md", p.soft, p.text)}><p.icon size={14} /></span>
         <div className="min-w-0">
           <p className="leading-4 font-medium break-words"><Unbroken>{lane.name}</Unbroken></p>
@@ -184,7 +185,7 @@ function Chip({ placed: { item, span, also, slot }, sim, data }: { placed: Place
       <p className={cn("flex items-start gap-1.5 leading-[18px]", (state === "silent" || state === "nothing") && "text-ink-2")}><Icon size={14} className="mt-0.5 text-ink-3" /><span className="min-w-0 break-words">{item.label}</span></p>
       {item.detail && <p className="mt-0.5 line-clamp-3 text-xs break-words text-ink-3">{item.detail}</p>}
       <p className={cn("mt-1 flex items-start gap-1.5 text-xs", tone)}><StateIcon size={14} className="mt-px" /><span className="min-w-0">{line}</span></p>
-      {span > 1 && <p className="mt-1 hidden border-t border-line pt-1 text-xs text-ink-3 @min-[560px]:block">{span === 2 ? "Either one" : "Any one"} of these parties could fake this alone</p>}
+      {span > 1 && <p className="mt-1 hidden border-t border-line pt-1 text-xs text-ink-3 @min-[460px]:block">{span === 2 ? "Either one" : "Any one"} of these parties could fake this alone</p>}
       {also.length > 0 && <p className={cn("mt-1 border-t border-line pt-1 text-xs text-ink-3")}>Could also be faked by {also.map(inLine).join(", ")}</p>}
     </Flip>
   );

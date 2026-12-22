@@ -33,12 +33,24 @@ const Row = ({ e, people, human = people.some((p) => p.id === e.actor) }: { e: J
   </div>
 );
 
+/** The verifier and the engine each write down the same event. The journal keeps both; a case needs one line. */
+const TWICE: Record<string, string> = { ticket_approved: "approved", payment_sent: "paid", ticket_issued: "ticket" };
+function once(entries: JournalEntry[]): JournalEntry[] {
+  const left = new Map<string, number>();
+  for (const e of entries) left.set(e.type, (left.get(e.type) ?? 0) + 1);
+  return entries.filter((e) => {
+    const n = left.get(TWICE[e.type]) ?? 0;
+    if (n) left.set(TWICE[e.type], n - 1);
+    return !n;
+  });
+}
+
 /** People's steps stay visible. Runs of machine steps fold into one line. */
 export function Timeline({ entries, people }: { entries: JournalEntry[]; people: PersonView[] }) {
   if (!entries.length) return <p className="text-ink-2">Nothing has happened yet.</p>;
   const groups: JournalEntry[][] = [];
   const human = (e: JournalEntry) => people.some((p) => p.id === e.actor);
-  for (const e of [...entries].sort((a, b) => a.seq - b.seq)) {
+  for (const e of once([...entries].sort((a, b) => a.seq - b.seq))) {
     const last = groups.at(-1);
     if (last && !human(e) && !human(last[0])) last.push(e); else groups.push([e]);
   }
