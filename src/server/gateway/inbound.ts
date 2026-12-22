@@ -69,6 +69,37 @@ const flatten = (p?: Part): Part[] => (p ? [p, ...(p.parts ?? []).flatMap(flatte
 const plain = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>|<\/(p|div|tr|li)>/gi, "\n").replace(/<[^>]+>/g, "")
   .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim();
 
+/** Quoted text and comments can hold anything the sender typed, so they are taken out before the results are read. Null when they do not end cleanly. */
+function bare(value: string): string | null {
+  let out = "", depth = 0, quoted = false;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    // A quote inside a comment could be hiding where the comment ends.
+    if (depth && (ch === '"' || ch === "\\")) return null;
+    if (quoted && ch === "\\") i++;
+    else if (quoted) quoted = ch !== '"';
+    else if (ch === "(") depth++;
+    else if (ch === ")" && depth) depth--;
+    else if (depth) continue;
+    else if (ch === '"') quoted = true;
+    else out += ch;
+  }
+  return quoted || depth ? null : out;
+}
+
+/**
+ * Anyone can type any address into "From". Gmail writes its own check on top of every message it receives, so only that
+ * topmost header counts; one further down came with the message. It must say DMARC passed for the domain in "From".
+ */
+export function senderVerified(m: GmailMessage, addr: string): boolean {
+  const all = (name: string) => m.payload?.headers?.filter((h) => h.name.toLowerCase() === name).map((h) => h.value) ?? [];
+  const domain = addr.slice(addr.lastIndexOf("@") + 1);
+  const [server, ...results] = (bare(all("authentication-results")[0] ?? "") ?? "").split(";").map((s) => s.trim().toLowerCase());
+  const dmarc = results.filter((r) => /^dmarc\s*=/.test(r));
+  if (all("from").length !== 1 || !addr.includes("@") || server !== "mx.google.com" || dmarc.length !== 1) return false;
+  return /^dmarc\s*=\s*pass(\s|$)/.test(dmarc[0]) && dmarc[0].match(/\sheader\.from=(\S+)/)?.[1] === domain;
+}
+
 export function parse(m: GmailMessage): NewMessage {
   const parts = flatten(m.payload);
   const text = parts.find((p) => p.mimeType === "text/plain" && !p.filename);
@@ -76,7 +107,7 @@ export function parse(m: GmailMessage): NewMessage {
   const from = header(m, "From");
   const addr = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim().toLowerCase();
   return {
-    channel: "email", gmailId: m.id, fromAddr: addr, fromName: from.replace(/<[^<>]*>\s*$/, "").replace(/^\s*"|"\s*$/g, "").trim() || addr,
+    channel: "email", gmailId: m.id, fromAddr: addr, senderVerified: senderVerified(m, addr), fromName: from.replace(/<[^<>]*>\s*$/, "").replace(/^\s*"|"\s*$/g, "").trim() || addr,
     subject: header(m, "Subject").replace(PREFIX, ""),
     body: (text ? decode(text.body?.data) : plain(decode(html?.body?.data))).trim(),
     // Only text files can be read. Other files are listed by name so a person knows they are there.
