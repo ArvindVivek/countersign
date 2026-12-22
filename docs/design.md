@@ -27,6 +27,9 @@ is happening.
 | Agents page (`src/ui/agents`) | The newest ruled request, step by step. Click a step to see which part did it |
 | Landing page (`src/ui/site/live-run.tsx`) | A recorded run of the practice company, `src/ui/site/run.json`, played with motion and color |
 
+Opening the demo from the public page always starts a new company at step 1. "Continue where you left off" goes back to the
+old one, and reloading a page inside the app keeps it.
+
 The guide never moves by itself, can be closed with one click, and stays closed until "Guide" in the sidebar is pressed. A
 story step leaves the company in a safe state: the step that switches the two-party rule off also switches it back on.
 

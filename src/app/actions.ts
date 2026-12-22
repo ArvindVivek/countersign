@@ -35,8 +35,9 @@ function allowed(key: string, max: number, windowMs: number): boolean {
 }
 const visitor = async () => (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
 const HOUR = 3_600_000;
-/** Limits for a public demo: enough to explore, too few to run up a bill. */
-const LIMITS = { startPerHour: 12, startAllPerHour: 300, sendPerMinute: 6, sendPerWorkspace: 80, attacksPerMinute: 20, runsPerMinute: 12 };
+/** Limits for a public demo: enough to explore, too few to run up a bill. Opening the demo always starts a new company, which
+ * calls no model or gateway, so one visitor may do that often: for a rehearsal, or several judges behind one address. */
+const LIMITS = { startPerHour: 40, startAllPerHour: 300, sendPerMinute: 6, sendPerWorkspace: 80, attacksPerMinute: 20, runsPerMinute: 12 };
 
 type Ctx = { ws: string; me: string };
 /** Finds the visitor's workspace, runs the work, turns any failure into one plain sentence and redraws the page. */
@@ -64,9 +65,9 @@ const inCharge = async (ws: string, me: string) => {
 };
 
 /** Opens a fresh practice company for this browser, or keeps the one it has. */
+/** Always a new company, so nobody walks into a demo that was left halfway. */
 export async function startDemo(): Promise<ActionResult> {
   try {
-    if (await currentWorkspaceId()) return yes("Your practice company is ready.");
     const r = await open("Your practice company is ready.");
     refresh();
     return r;

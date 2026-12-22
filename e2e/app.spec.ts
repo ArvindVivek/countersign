@@ -126,6 +126,19 @@ test("a call plays with its words, and the request keeps the transcript", async 
   await expect(main.getByText("They said yes, but it doesn’t count")).toBeVisible({ timeout: 20_000 });
 });
 
+test("opening the demo again starts it over, and the old one can still be continued", async ({ page }) => {
+  await open(page);
+  await step(page, "Receive the morning mail", "A proven bill only needs your OK");
+  await guide(page).getByRole("button", { name: "Close the guide" }).click();
+  await page.goto("/start");
+  await page.getByRole("link", { name: "Continue where you left off" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("main").getByText("Pioneer Crane bill PC-1142").first()).toBeVisible();
+  await open(page);
+  await expect(guide(page).getByRole("button", { name: "Receive the morning mail" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Pioneer Crane bill PC-1142")).toHaveCount(0);
+});
+
 test("the demo can be started over", async ({ page }) => {
   await open(page);
   await step(page, "Receive the morning mail", "A proven bill only needs your OK");

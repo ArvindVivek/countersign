@@ -14,7 +14,7 @@ import { GET } from "@/app/api/health/route";
 import { db, openLocal } from "@/db/client";
 import * as t from "@/db/schema";
 import { wid } from "@/server/ids";
-import { getCaseView, listCases } from "@/server/queries";
+import { getCaseView, getStory, listCases } from "@/server/queries";
 import { currentWorkspaceId } from "@/server/workspace";
 
 beforeAll(async () => {
@@ -25,13 +25,17 @@ beforeAll(async () => {
 const mail = { fromName: "Pat Doe", fromAddr: "pat@example.com", subject: "Hello", body: "Just saying thanks for lunch last week." };
 
 describe("server actions", () => {
-  it("ask for a workspace first, then keep the one they start", async () => {
+  it("ask for a workspace first, and give a new, untouched one on every start", async () => {
     expect(await act.runCase("x")).toEqual({ ok: false, message: "Start the demo first." });
     expect((await act.startDemo()).ok).toBe(true);
     const ws = await currentWorkspaceId();
     expect(ws).toMatch(/^ws_/);
-    await act.startDemo();
-    expect(await currentWorkspaceId()).toBe(ws);
+    await act.advanceStory();
+    expect((await act.startDemo()).ok).toBe(true);
+    const again = (await currentWorkspaceId())!;
+    expect(again).toMatch(/^ws_/);
+    expect(again).not.toBe(ws);
+    expect((await getStory(again)).step).toBe(0);
   });
   it("open the bank change when an email repeats a paid bill but names a new account", async () => {
     await act.startDemo();

@@ -1,21 +1,23 @@
 "use client";
 import { ArrowRight, Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { startDemo } from "@/app/actions";
 import { Button } from "@/ui/kit/button";
 import { Seal } from "@/ui/kit/seal";
 import { cn } from "@/ui/lib/format";
+import { usePref } from "@/ui/lib/prefs";
 
-export function StartScreen() {
+export function StartScreen({ resume }: { resume?: ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [, save] = usePref<string>("guide", "0"), [, show] = usePref<"yes" | "no">("guide-open", "yes");
   const [error, setError] = useState<string | null>(null);
   const go = () => start(async () => {
     setError(null);
     try {
       const r = await startDemo();
-      if (r.ok) router.push("/app"); else setError(r.message);
+      if (r.ok) { save("0"); show("yes"); router.push("/app"); } else setError(r.message);
     } catch (e) { console.error(e); setError("The demo could not start. Try again in a moment."); }
   });
   return (
@@ -31,7 +33,8 @@ export function StartScreen() {
             : <Button look="primary" onClick={go} className="h-11 rounded-full px-6 text-base">Open the practice company<ArrowRight size={16} /></Button>}
         </div>
         {error && <p className="mt-3 flex items-start justify-center gap-1.5 text-bad"><CircleAlert size={14} className="mt-[3px]" />{error}</p>}
-        <p className="mt-6 text-ink-3">No sign-up. No real money, people or bank accounts.</p>
+        <div className={cn("mt-2 h-10", pending && "invisible")}>{resume}</div>
+        <p className="mt-2 text-ink-3">No sign-up. No real money, people or bank accounts.</p>
       </div>
     </main>
   );
