@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { nanoid } from "nanoid";
 import { db } from "@/db/client";
 import { journal, workspaces } from "@/db/schema";
@@ -12,9 +12,11 @@ export function stable(v: unknown): string {
     return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`).join(",")}}`;
   return JSON.stringify(v ?? null);
 }
+/** The server's key seals each entry, so someone who can only write to the database cannot rewrite the chain and make it fit again. */
+const sealKey = () => `journal:${process.env.APP_SECRET ?? "practice"}`;
 export function entryHash(prev: string, e: { id: string; caseId: string | null; actor: string; type: string; title: string; data: unknown; at: string }): string {
   const at = new Date(e.at).toISOString();
-  return createHash("sha256").update(prev + stable({ id: e.id, caseId: e.caseId, actor: e.actor, type: e.type, title: e.title, data: e.data, at })).digest("hex");
+  return createHmac("sha256", sealKey()).update(prev + stable({ id: e.id, caseId: e.caseId, actor: e.actor, type: e.type, title: e.title, data: e.data, at })).digest("hex");
 }
 
 /** Adds one entry. Each entry locks the one before it, so an edited row shows up when the chain is checked. */
