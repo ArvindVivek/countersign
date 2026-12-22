@@ -2,7 +2,7 @@
 import { ArrowRight, Columns2, Filter, Inbox, Kanban, List, OctagonMinus, PhoneCall, ShieldAlert, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, useTransition, type ReactNode } from "react";
+import { Suspense, useState, useTransition, type ReactNode, useEffect } from "react";
 import type { RequestKind } from "@/core/types";
 import type { CaseRow } from "@/server/contracts";
 import { Avatar, Empty, Pill, Segmented, Stat, Tile } from "@/ui/kit/bits";
@@ -38,13 +38,20 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
   };
   const shown = rows.filter((r) => (!kind || r.kind === kind) && (!status || groupOf(r) === status) && (!only || groupOf(r) === "needs"));
   const first = shown.find((r) => groupOf(r) === "needs") ?? shown[0];
-  const current = shown.some((r) => r.number === picked) ? picked : null;
+  const current = [picked, open].find((n) => shown.some((r) => r.number === n)) ?? null;
   const select = (n: number) => { if (n !== picked) { setPicked(n); go({ open: String(n) }); } };
   const setView = (v: View) => {
     const n = v === "split" ? current ?? first?.number ?? null : null;
     setPicked(n);
     go({ view: v === "list" ? null : v, open: n ? String(n) : null });
   };
+  // A link to the split view with nothing picked opens the first request, so half the screen is never empty.
+  const fallback = view === "split" && !current ? first?.number : undefined;
+  useEffect(() => {
+    if (!fallback) return;
+    const q = new URLSearchParams(params); q.set("open", String(fallback));
+    router.replace(`/app?${q}`, { scroll: false });
+  }, [fallback, params, router]);
   const filterName = [kind && KIND[kind].plural, status && GROUPS.find((g) => g.id === status)!.label].filter(Boolean).join(", ");
 
   return (
@@ -69,7 +76,7 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(320px,2fr)_minmax(0,3fr)]">
           <div className="quiet-scroll overflow-y-auto border-r border-line p-3"><Groups rows={shown} picked={current} onPick={select} single={only} /></div>
           <div className="quiet-scroll overflow-y-auto" aria-live="polite">
-            {current && current === open ? <Suspense key={current} fallback={<CaseSkeleton pane />}>{pane}</Suspense> : current ? <CaseSkeleton pane /> : <Empty icon={Inbox} title="Pick a request" />}
+            {current && current === open ? <Suspense key={current} fallback={<CaseSkeleton pane />}>{pane}</Suspense> : <CaseSkeleton pane />}
           </div>
         </div>
       ) : (
@@ -87,18 +94,19 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
 function Overview({ rows }: { rows: CaseRow[] }) {
   const { shell } = useShell();
   const sum = (list: CaseRow[]) => list.reduce((n, r) => n + r.amountCents, 0);
-  const waiting = rows.filter((r) => ["needs", "held"].includes(groupOf(r)));
+  // Only money we are really keeping back: not what is proven and waits for a person, and not what already left.
+  const waiting = rows.filter((r) => groupOf(r) !== "done" && r.ruling !== "proven" && r.status !== "recovering");
   const cleared = rows.filter((r) => r.status === "done" && r.ruling === "proven" && r.amountCents > 0).reverse();
   const top = Math.max(1, ...cleared.map((r) => r.amountCents));
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.5fr_1fr]">
-      <Stat label="Held until proven" value={dollars(sum(waiting))}><SealMark ruling="not_proven" size={38} /></Stat>
-      <Stat label="Proven and paid" value={dollars(sum(cleared))} className="max-lg:order-last sm:max-lg:col-span-2">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1.5fr_1fr]">
+      <Stat label="Held until proven" value={dollars(sum(waiting))}><span className="max-sm:hidden"><SealMark ruling="not_proven" size={38} /></span></Stat>
+      <Stat label="Proven and paid" value={dollars(sum(cleared))} className="max-lg:order-last max-lg:col-span-2">
         <span role="img" aria-label={`${cleared.length} paid bills`} className="flex h-11 min-w-0 flex-1 items-end justify-end gap-[3px]">
           {cleared.slice(-30).map((r) => <i key={r.id} className="w-[5px] shrink rounded-full bg-linear-to-t from-ok/25 to-ok" style={{ height: `${Math.max(14, (r.amountCents / top) * 100)}%` }} />)}
         </span>
       </Stat>
-      <Stat label="Calls blocked" value={shell.counts.blocked}><OctagonMinus size={34} className={shell.counts.blocked ? "text-bad" : "text-ink-3"} /></Stat>
+      <Stat label="Calls blocked" value={shell.counts.blocked}><OctagonMinus size={34} className={cn("max-sm:hidden", shell.counts.blocked ? "text-bad" : "text-ink-3")} /></Stat>
     </div>
   );
 }
