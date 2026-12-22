@@ -81,6 +81,15 @@ describe("a new vendor", () => {
     expect(counted.map((e) => e.kind).sort()).toEqual(["listing", "phone_call"]);
   });
 
+  it("a bill that also changes the account cannot supply its own phone number", async () => {
+    await (await db()).delete(t.contacts).where(eq(t.contacts.id, id("ct_dana_phone")));
+    await send(MAIL.kyleBill());
+    const [change] = await (await db()).select().from(t.cases).where(eq(t.cases.kind, "bank_change"));
+    const phone = /\(555\) 555-\d{4}/.exec(MAIL.kyleBill().body)![0];
+    // The May contact has the same number on file, so take it away: only the email itself is left to give the number away.
+    await (await db()).delete(t.contacts).where(eq(t.contacts.id, id("ct_kyle_phone")));
+    expect(await add(change.id, phone)).toMatchObject({ ok: false, message: expect.stringContaining("the number in the request itself") });
+  });
   it("two numbers saved at once leave one, and its finder is known", async () => {
     const caseId = await send(zed);
     const out = await Promise.all([add(caseId, "555-555-0144"), add(caseId, "555-555-0145")]);

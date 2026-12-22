@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { trustedPhone } from "@/core/chain";
 import { CHANGES_CONTROL, type ContactOrigin } from "@/core/types";
 import { db } from "@/db/client";
@@ -52,7 +52,7 @@ export async function addNumber(ws: string, i: { caseId: string; personId: strin
   const d = await db();
   const [known, mail] = await Promise.all([
     d.select().from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.value, value))),
-    d.select({ subject: messages.subject, body: messages.body, attachments: messages.attachments, read: messages.read }).from(messages).where(and(eq(messages.workspaceId, ws), eq(messages.caseId, c.id))),
+    d.select({ subject: messages.subject, body: messages.body, attachments: messages.attachments, read: messages.read }).from(messages).where(and(eq(messages.workspaceId, ws), or(eq(messages.caseId, c.id), eq(messages.id, c.messageId ?? "")))),
   ]);
   if (known.some((k) => k.state === "revoked")) return no("We stopped trusting this number in an earlier case. Find another one.");
   if (known.some((k) => k.ownerId !== s.ownerId)) return no("This number already belongs to someone else in our records.");
