@@ -62,6 +62,10 @@ describe("the quote check", () => {
     const out = checkQuotes({ ...good, amountCents: 9_820_000, accountLast4: "7713", newPhone: "(555) 555-0100", newEmail: "x@y.com" }, text);
     expect(out).toMatchObject({ amountCents: null, accountLast4: null, newPhone: null, newEmail: null, invoiceNumber: "HP-1187" });
   });
+  it("treats an amount the database cannot hold as unread", () => {
+    const huge = readerUserText({ ...msg, body: "Invoice HP-1187, total due $25,000,000.00" });
+    expect(checkQuotes({ ...good, amountCents: 2_500_000_000, quotes: [{ field: "amountCents", quote: "$25,000,000.00" }] }, huge).amountCents).toBeNull();
+  });
   it("drops a value with no quote", () => {
     expect(checkQuotes({ ...good, quotes: [] }, text)).toMatchObject({ amountCents: null, vendorName: null, accountLast4: null, quotes: [] });
   });

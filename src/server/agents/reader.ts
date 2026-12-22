@@ -5,7 +5,7 @@ import { vendors } from "@/db/schema";
 import type { NewMessage } from "@/server/contracts";
 import { complete, type CallMode } from "./llm";
 import { READER_SYSTEM, readerSchema, readerUserText } from "./reader-prompt";
-import { moneyIn, readByRules } from "./reader-rules";
+import { moneyIn, plantedLine, readByRules } from "./reader-rules";
 
 const flat = (s: string) => s.replace(/[\s\u00a0]+/g, " ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim().toLowerCase();
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -26,11 +26,15 @@ function lastFour(v: string | null, quotes: ReaderOutput["quotes"]): string | nu
   return new Set(found.map((n) => n.slice(-4))).size === 1 ? found[0].slice(-4) : v;
 }
 
+/** The database holds up to $21 million per payment. A larger figure is treated as unread, so a person looks. */
+const MAX_CENTS = 2_000_000_000;
+
 /** The model's word is not enough: a value with no real quote behind it is dropped. */
 export function checkQuotes(raw: ReaderOutput, text: string): ReaderOutput {
   const page = flat(text);
   const quotes = raw.quotes.filter((q) => q.quote.trim() && page.includes(flat(q.quote)));
   const out = { ...raw, accountLast4: lastFour(raw.accountLast4, quotes) } as Record<string, unknown>;
+  if ((raw.amountCents ?? 0) > MAX_CENTS) out.amountCents = null;
   const kept: ReaderOutput["quotes"] = [];
   for (const [field, shows] of Object.entries(SHOWS)) {
     const value = out[field];
@@ -58,5 +62,8 @@ export async function readMessage(workspaceId: string, msg: NewMessage, caseId: 
       return readByRules(msg, known.map((v) => v.name));
     },
   });
-  return { output: checkQuotes(output, user), mode };
+  const checked = checkQuotes(output, user);
+  // A planted order may tell the model to keep quiet about it, so plain code looks for one as well.
+  const planted = checked.plantedInstruction ? null : plantedLine(msg);
+  return { output: planted ? { ...checked, plantedInstruction: planted, quotes: [...checked.quotes, { field: "plantedInstruction", quote: planted }] } : checked, mode };
 }

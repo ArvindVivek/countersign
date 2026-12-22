@@ -115,10 +115,14 @@ function company(msg: Msg, all: string, known: string[]): Found | null {
   return null;
 }
 
+/** The first line that gives orders to a payment system, if there is one. */
+export const plantedLine = (msg: Msg): string | null =>
+  sentences([msg.subject, msg.body, ...(msg.attachments ?? []).map((a) => a.text)].join("\n")).find((l) => PLANTED.some((re) => re.test(l))) ?? null;
+
 export function readByRules(msg: Msg, knownVendors: string[] = []): ReaderOutput {
   const all = readerUserText(msg);
   const everyLine = sentences([msg.subject, msg.body, ...(msg.attachments ?? []).map((a) => a.text)].join("\n"));
-  const planted = everyLine.find((l) => PLANTED.some((re) => re.test(l))) ?? null;
+  const planted = plantedLine(msg);
   const lines = everyLine.filter((l) => l !== planted);
   const t = lines.join("\n");
 
