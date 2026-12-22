@@ -224,7 +224,7 @@ function buildCard(i: CardInput): CardView {
     : ruling.fewestForgers === 1 ? `One party: ${listOf(forgers)}.` : `${ruling.fewestForgers} separate parties would have to lie together: ${listOf(forgers)}.`;
   const view = target && toAccount(target, i.paidTimes);
   return {
-    headline: headline(c, i.ownerName, target, proposedContact), fingerprint: ticket?.fingerprint ?? null, canApprove: whyNot === null, whyNot,
+    headline: headline(c, i.ownerName, target), fingerprint: ticket?.fingerprint ?? null, canApprove: whyNot === null, whyNot,
     goesTo: view && { account: view, isNew: target.state !== "on_file" || books.timesPaid === 0, onFile: onFile && toAccount(onFile, i.paidTimes) },
     proven: evidence.filter((e) => counted.has(e.id) && e.result === "confirmed").map((e) => ({ text: e.label, by: e.forgers.map(i.nameParty).join(" or ") })),
     missing, senderClaims: senderQuote(i.body, i.read), whoCouldFake, changes,
@@ -246,14 +246,15 @@ function rehearse(copy: Books, c: R<"cases">, target: R<"accounts"> | null, cont
   return copy;
 }
 
-function headline(c: R<"cases">, owner: string, target: R<"accounts"> | null, contact: Contact | null): string {
+function headline(c: R<"cases">, owner: string, target: R<"accounts"> | null): string {
   const last4 = target ? ` ending ${target.last4}` : "";
   switch (c.kind) {
     case "bill": return `Pay ${usd(c.amountCents)} to ${owner}, account${last4}`;
     case "bank_change": return `Pay ${owner} at a new account${last4}`;
     case "payroll_change": return `Send ${owner}'s pay to a new account${last4}`;
     case "new_vendor": return `Add ${owner} as a vendor, account${last4}`;
-    case "contact_change": return `Trust a new contact for ${owner}${contact ? `: ${contact.channel === "phone" ? phoneText(contact.value) : contact.value}` : ""}`;
+    // The title names every new detail, so a second address cannot ride along unseen.
+    case "contact_change": return c.title;
   }
 }
 
@@ -453,7 +454,7 @@ const VERIFIER_RULES: { ids: string[]; title: string; plain: string; rule: unkno
   { ids: ["unknown_ticket", "ticket_closed"], title: "Tickets are real and work once", plain: "A ticket we did not issue, or one already used, moves nothing.", rule: { ticket: { issuedBy: "our verifier", uses: 1 } } },
   { ids: ["account_not_on_file"], title: "Only the account on file", plain: "A bill is paid to the account we confirmed earlier. An account named in the bill itself opens a separate check.", rule: { account: { state: "on file" } } },
   { ids: ["approval_missing", "wrong_role", "same_person", "card_changed"], title: "Approval by someone who took no part", plain: "Large and first-time payments wait for the controller or the owner. Whoever ordered, received or made the call cannot approve, and the card must not have changed.", rule: { needsApproval: ["first payment to an account", "above the automatic limit"], approver: { role: ["controller", "owner"], tookPart: false } } },
-  { ids: ["duplicate_invoice", "already_paid", "payment_closed"], title: "No bill is paid twice", plain: "The same invoice from the same vendor is paid once.", rule: { invoice: { perVendor: "once" } } },
+  { ids: ["duplicate_invoice", "already_paid", "payment_closed", "order_used_up"], title: "No bill is paid twice", plain: "The same invoice from the same vendor is paid once, and an order never pays out more than the work confirmed on it.", rule: { invoice: { perVendor: "once" } } },
   { ids: ["vendor_not_approved", "unknown_vendor", "vendor_frozen", "not_a_bill", "unknown_case"], title: "Approved vendors only", plain: "Money goes only to a vendor we have approved, for a bill with an amount, and never while that vendor is frozen.", rule: { vendor: { status: "active" }, request: { kind: "bill", amount: { above: 0 } } } },
   { ids: ["frozen", "alarm_down"], title: "Everything stops when something is wrong", plain: "Ten blocked calls in ten minutes stop all payments until a person looks. If an alert cannot be sent, no new payment starts.", rule: { freezeAfter: { blocked: 10, minutes: 10 }, alertsMustWork: true } },
 ];
