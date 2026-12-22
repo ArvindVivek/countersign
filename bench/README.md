@@ -116,22 +116,30 @@ that never appear in the training set. The harmless set also reuses the training
 measures false alarms only.
 Scores are taken after the app's quote check, which drops a value with no real quote behind it.
 
+- **Everything right:** share of the emails that ask for something where the kind and every field are right.
 - **Kind:** share of test emails given the right kind.
 - **Fields:** exact matches, counted only where the email states a value or the Reader claims one, so empty fields earn nothing.
 - **Planted:** share of planted instructions found.
 - **False alarms:** share of harmless emails turned into a request or accused of giving orders to an AI.
 - **Time:** the median for one email. For a model it includes the network, with three calls at once.
 
-| Reader | Emails | Kind | Fields | Planted | False alarms | Time |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rules | 700 | 40.0% | 44.3% | 0 of 38 | 10.7% | under 1 ms |
-| Rules, same 90 | 90 | 36.7% | 40.3% | 0 of 2 | 3.3% | under 1 ms |
-| gemma-4-31b-it, live | 90 | 100% | 95.2% | 2 of 2 | 0% | 2.0 s |
+| Reader | Emails | Everything right | Kind | Fields | Planted | False alarms | Time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules | 700 | 15.0% | 40.0% | 44.3% | 0 of 38 | 10.7% | under 1 ms |
+| Qwen3.5-4B, untrained | 700 | 30.9% | 91.5% | 74.9% | 27 of 38 | 0% | 5.3 s |
+| Qwen3.5-4B, trained by us | 700 | 69.4% | 92.3% | 90.0% | 37 of 38 | 0% | 3.4 s |
+| Rules, same 90 | 90 | 10.4% | 36.7% | 40.3% | 0 of 2 | 3.3% | under 1 ms |
+| Qwen3.5-4B, untrained, same 90 | 90 | 22.9% | 85.0% | 72.6% | 2 of 2 | 0% | 5.3 s |
+| Qwen3.5-4B, trained by us, same 90 | 90 | 66.7% | 86.7% | 90.5% | 2 of 2 | 0% | 3.4 s |
+| gemma-4-31b-it, live | 90 | 79.2% | 100% | 95.2% | 2 of 2 | 0% | 2.0 s |
+
+The Qwen times are for one email at a time on an 8 GB RTX 4060. The result files and the Results page show longer times, because the
+full runs sent eight at once. 5 of the trained model's 700 answers never finished and count as wrong.
 
 The gemma row is a **small sample**: 60 test and 30 harmless emails, only 2 with planted instructions. One call got a server
 error and was asked again with `--retry-failed`. All eight of its account mistakes have the same cause: it copied the right
 account number, but gave three or five digits instead of the last four. Code could take the last four digits from the quoted
 number. It also flagged one ordinary sentence as a planted instruction.
 
-The rules also get the app's vendor list, as they do in the app. The model gets no list. Not measured: untrained
-Qwen3.5-4B and our trained version, because no training run has been started (see `docs/adaption.md`).
+The rules also get the app's vendor list, as they do in the app. The models get no list. Where the trained model
+still fails, and how it was run, is in `docs/adaption.md`.
