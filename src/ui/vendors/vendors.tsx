@@ -3,25 +3,27 @@ import { Building2, Link2, Snowflake, Unlink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { VendorRow, VendorView } from "@/server/contracts";
-import { Empty, Mark } from "@/ui/kit/bits";
-import { cn, dayYear, dollars, money, phone, plural } from "@/ui/lib/format";
+import { Empty, Pill } from "@/ui/kit/bits";
+import { cn, dayYear, dollars, initials, money, phone, plural } from "@/ui/lib/format";
 import { useNow } from "@/ui/shell/context";
+
+/** Two letters on a color of the vendor's own, so a row is found by eye. */
+export function Monogram({ name, size = 40 }: { name: string; size?: number }) {
+  const hue = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+  return <span aria-hidden className="grid shrink-0 place-items-center rounded-lg font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.34, background: `linear-gradient(145deg, oklch(0.56 0.09 ${hue}), oklch(0.36 0.07 ${(hue + 40) % 360}))` }}>{initials(name)}</span>;
+}
 
 export function VendorList({ rows }: { rows: VendorRow[] }) {
   if (!rows.length) return <Empty icon={Building2} title="No vendors yet">A vendor is added when its first request is proven.</Empty>;
-  const cols = "@min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_110px_70px]";
   return (
-    <div className="@container">
-      <div aria-hidden className={cn("hidden gap-x-4 border-b border-line bg-raised px-4 py-1.5 text-xs text-ink-3 md:px-6 @min-[760px]:grid", cols)}><span>Vendor</span><span>Trade</span><span>Status</span><span>Account on file</span><span className="text-right">Paid so far</span><span className="text-right">Open</span></div>
-      <ul>{[...rows].sort((a, b) => Number(a.chainOk) - Number(b.chainOk) || a.name.localeCompare(b.name)).map((v) => (
-        <li key={v.id}><Link href={`/app/vendors/${v.id}`} data-row="" className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 border-b border-line px-4 py-2 outline-offset-[-2px] hover:bg-hover md:px-6", cols)}>
-          <span className="truncate font-medium">{v.name}</span>
-          <span className="truncate text-ink-2 @max-[759px]:hidden">{v.trade}</span>
-          {v.status === "frozen" ? <Mark icon={Snowflake} tone="warn">Frozen</Mark> : v.chainOk ? <Mark icon={Link2} tone="ok">Contacts confirmed</Mark> : <Mark icon={Unlink} tone="warn">A contact never confirmed</Mark>}
-          <span className="truncate text-ink-2">{v.account ? <>{v.account.bankName} <span className="num">{v.account.last4}</span></> : "None yet"}</span>
-          <span className="num text-right @max-[759px]:hidden">{dollars(v.paidCents)}</span><span className="num text-right text-ink-2 @max-[759px]:hidden">{v.openCases || ""}</span>
-        </Link></li>))}</ul>
-    </div>
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1360px]:grid-cols-3">{[...rows].sort((a, b) => Number(a.chainOk) - Number(b.chainOk) || a.name.localeCompare(b.name)).map((v) => (
+      <li key={v.id} className="min-w-0"><Link href={`/app/vendors/${v.id}`} data-row="" className="card card-press flex h-full flex-col p-4">
+        <span className="flex items-center gap-3"><Monogram name={v.name} /><span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold">{v.name}</span><span className="block truncate text-ink-3">{v.trade}</span></span>{v.openCases > 0 && <Pill tone="idle">{v.openCases} open</Pill>}</span>
+        <span className="mt-5 flex items-end justify-between gap-3">
+          <span className="min-w-0"><span className="block text-lg font-semibold tracking-tight tabular-nums">{dollars(v.paidCents)}</span><span className="block truncate text-xs text-ink-3">{v.account ? `${v.account.last4} at ${v.account.bankName}` : "No account yet"}</span></span>
+          {v.status === "frozen" ? <Pill tone="warn"><Snowflake size={12} />Frozen</Pill> : v.chainOk ? <Pill tone="ok"><Link2 size={12} />Known</Pill> : <Pill tone="warn"><Unlink size={12} />Unconfirmed contact</Pill>}
+        </span>
+      </Link></li>))}</ul>
   );
 }
 
