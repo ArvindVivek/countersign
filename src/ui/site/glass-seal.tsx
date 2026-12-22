@@ -124,9 +124,11 @@ function build(gl: WebGL2RenderingContext) {
   return (name: string) => gl.getUniformLocation(program, name);
 }
 
-/** A frame slower than this, on average, means the device needs fewer pixels. */
-const SLOW_MS = 22;
-const LOWEST = 0.45;
+/** Slower than this on average means the device needs fewer pixels. Phones that save power draw every 33 ms, and that is fine. */
+const SLOW_MS = 40;
+const LOWEST = 0.6;
+/** After this many quick frames the sharpness comes back, twice at most, so it never swings to and fro. */
+const CALM_FRAMES = 240;
 
 export function GlassSeal({ look, className }: { look: SealLook; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -146,7 +148,7 @@ export function GlassSeal({ look, className }: { look: SealLook; className?: str
     // It opens apart and comes together, which is the whole idea in one move.
     const now = still ? [...goal.current] : [0.5, 0, 0, 0, 0];
     const tilt = [0, 0], want = [0, 0];
-    let frame = 0, seen = false, last = 0, slow = 0, scale = 1, clock = 0;
+    let frame = 0, seen = false, last = 0, slow = 0, scale = 1, clock = 0, calm = 0, returns = 2;
 
     const size = () => {
       // At least 1.5, so the rim stays smooth on ordinary screens.
@@ -157,7 +159,8 @@ export function GlassSeal({ look, className }: { look: SealLook; className?: str
       frame = 0;
       const dt = last ? Math.min(100, t - last) : 16; last = t; clock += dt / 1000;
       slow = slow * 0.94 + dt * 0.06;
-      if (slow > SLOW_MS && scale > LOWEST) { scale = Math.max(LOWEST, scale * 0.8); slow = 14; }
+      if (slow > SLOW_MS && scale > LOWEST) { scale = Math.max(LOWEST, scale * 0.8); slow = 14; calm = 0; }
+      else if (scale < 1 && slow < 20 && returns && ++calm > CALM_FRAMES) { scale = 1; calm = 0; returns--; }
       const k = still ? 1 : 1 - Math.exp(-dt / 260);
       goal.current.forEach((g, i) => { now[i] += (g - now[i]) * k; });
       want.forEach((g, i) => { tilt[i] += (g - tilt[i]) * k; });
@@ -174,10 +177,12 @@ export function GlassSeal({ look, className }: { look: SealLook; className?: str
     const watch = new IntersectionObserver(([e]) => { seen = e.isIntersecting; go(); });
     const grow = new ResizeObserver(go);
     const point = (e: PointerEvent) => { const b = el.getBoundingClientRect(); want[0] = Math.max(-0.5, Math.min(0.5, (e.clientX - b.left - b.width / 2) / innerWidth)) * 0.7; want[1] = Math.max(-0.5, Math.min(0.5, (e.clientY - b.top - b.height / 2) / innerHeight)) * 0.45; };
+    const lost = () => { cancelAnimationFrame(frame); setFlat(true); };
     watch.observe(el); grow.observe(el);
+    el.addEventListener("webglcontextlost", lost);
     if (!still) window.addEventListener("pointermove", point, { passive: true });
     document.addEventListener("visibilitychange", go);
-    return () => { cancelAnimationFrame(frame); watch.disconnect(); grow.disconnect(); window.removeEventListener("pointermove", point); document.removeEventListener("visibilitychange", go); wake.current = () => {}; };
+    return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); watch.disconnect(); grow.disconnect(); window.removeEventListener("pointermove", point); document.removeEventListener("visibilitychange", go); wake.current = () => {}; };
   }, []);
 
   const [, left, right, red] = LOOK[look];
