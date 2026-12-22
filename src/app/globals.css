@@ -1,26 +1,177 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --c-canvas: #f3f4f6;
+  --c-surface: #ffffff;
+  --c-raised: #f8f9fa;
+  --c-hover: #f1f3f5;
+  --c-selected: #e8ebf0;
+  --c-line: #e2e5ea;
+  --c-line-strong: #c6ccd4;
+  --c-ink: #191c21;
+  --c-ink-2: #474e59;
+  --c-ink-3: #626a76;
+  --c-accent: #234c94;
+  --c-accent-hover: #1b3d79;
+  --c-accent-ink: #234c94;
+  --c-accent-soft: #e9eff9;
+  --c-ok: #17694a;
+  --c-ok-soft: #e7f3ed;
+  --c-warn: #7a5600;
+  --c-warn-soft: #f9f1de;
+  --c-bad: #b0271f;
+  --c-bad-soft: #fbebe9;
+  --c-risk: #a1430c;
+  --c-risk-soft: #fbeee5;
+  /* Party kinds. The same four hues everywhere; never reused for status. */
+  --c-mailbox: #3b62ab;
+  --c-mailbox-soft: #edf1fa;
+  --c-phone: #007d6a;
+  --c-phone-soft: #e6f4f1;
+  --c-portal: #66731f;
+  --c-portal-soft: #f2f5e6;
+  --c-employee: #a4466a;
+  --c-employee-soft: #f9eef2;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-canvas: #0d0f12;
+  --c-surface: #131619;
+  --c-raised: #191d21;
+  --c-hover: #1c2025;
+  --c-selected: #252a31;
+  --c-line: #24292f;
+  --c-line-strong: #3b424c;
+  --c-ink: #e7e9ec;
+  --c-ink-2: #b0b7c1;
+  --c-ink-3: #8b939f;
+  --c-accent: #3a65b8;
+  --c-accent-hover: #4672c8;
+  --c-accent-ink: #8fb3f3;
+  --c-accent-soft: #1a2438;
+  --c-ok: #5fc499;
+  --c-ok-soft: #14271f;
+  --c-warn: #dcb057;
+  --c-warn-soft: #292213;
+  --c-bad: #f28d84;
+  --c-bad-soft: #2f1a19;
+  --c-risk: #ef9c66;
+  --c-risk-soft: #2f2016;
+  --c-mailbox: #7b9fe2;
+  --c-mailbox-soft: #182031;
+  --c-phone: #45b39b;
+  --c-phone-soft: #132620;
+  --c-portal: #a9ae4e;
+  --c-portal-soft: #212513;
+  --c-employee: #d9809f;
+  --c-employee-soft: #2b1b22;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-hover: var(--c-hover);
+  --color-selected: var(--c-selected);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-ok: var(--c-ok);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-bad: var(--c-bad);
+  --color-bad-soft: var(--c-bad-soft);
+  --color-risk: var(--c-risk);
+  --color-risk-soft: var(--c-risk-soft);
+  --color-mailbox: var(--c-mailbox);
+  --color-mailbox-soft: var(--c-mailbox-soft);
+  --color-phone: var(--c-phone);
+  --color-phone-soft: var(--c-phone-soft);
+  --color-portal: var(--c-portal);
+  --color-portal-soft: var(--c-portal-soft);
+  --color-employee: var(--c-employee);
+  --color-employee-soft: var(--c-employee-soft);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 32px;
+
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 7px;
+  --shadow-overlay: 0 8px 28px rgb(10 14 20 / 0.18), 0 1px 3px rgb(10 14 20 / 0.12);
+
+  --animate-pop: pop 130ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-fade: fade 120ms ease-out;
+  --animate-sheet: sheet 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sheet { from { transform: translateX(-100%); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  *, ::before, ::after { border-color: var(--c-line); }
+  html, body { height: 100%; }
+  body {
+    background: var(--c-canvas);
+    color: var(--c-ink);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
   }
+  button, a, [role="menuitem"], label { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), summary { cursor: pointer; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--c-accent-ink); outline-offset: 1px; }
+  ::selection { background: var(--c-accent-soft); }
+  svg.lucide { stroke-width: 1.5; flex-shrink: 0; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility num { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 0.93em; letter-spacing: -0.01em; }
+@utility quiet-scroll { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* Only the recall packet goes on paper. */
+@media print {
+  body * { visibility: hidden; }
+  [data-print], [data-print] * { visibility: visible; color: #000 !important; }
+  [data-print] { position: fixed; inset: 0; border: 0 !important; background: #fff !important; overflow: visible; }
 }
