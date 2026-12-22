@@ -26,16 +26,15 @@ export function RulesView({ policies }: { policies: PolicyView[] }) {
   const flip = (v: boolean) => (v ? act(() => setEvidenceRule(true)) : setAsking(true));
   return (
     <Wrap className="gap-6">
-      <section className={cn("card relative flex items-center gap-6 overflow-hidden p-5 max-sm:items-start md:px-6", !on && "border-risk")}>
-        <i aria-hidden className={cn("pointer-events-none absolute -top-24 -left-20 size-72 rounded-full opacity-[0.16] blur-3xl", on ? "bg-ok" : "bg-risk")} />
+      <section data-tour="rule" className={cn("card relative flex items-center gap-6 overflow-hidden p-5 max-sm:items-start md:px-6", !on && "border-risk")}>
         <Seal size={92} tone={on ? "ok" : "risk"} halves={on ? ["text-mailbox", "text-phone"] : ["text-risk", null]} className="max-sm:hidden">{on ? <Check size={22} /> : <TriangleAlert size={20} />}</Seal>
         <div className="relative min-w-0 flex-1">
-          <h2 className="text-xl font-semibold tracking-tight">The evidence rule</h2>
-          <p className="mt-0.5 max-w-[58ch] text-base text-ink-2">Money goes somewhere new only when two separate parties back it, and one is a call to a number we already trusted.</p>
+          <h2 className="text-xl font-semibold tracking-tight">The two-party rule</h2>
+          <p className="mt-0.5 max-w-[58ch] text-base text-ink-2">Money goes to a new account only when two separate parties confirm it. One of them must be a phone call to a number we already trusted.</p>
           {!on && <p className="mt-1.5 flex items-center gap-1.5 text-risk"><TriangleAlert size={14} />Off. One good fake email can move money right now.</p>}
         </div>
         <label className="relative flex shrink-0 items-center gap-2.5 max-md:min-h-10"><span className="font-medium">{on ? "On" : "Off"}</span>
-          <Switch.Root checked={on} disabled={busy} onCheckedChange={flip} aria-label="The evidence rule" className="relative h-7 w-12 rounded-full bg-risk transition-colors disabled:opacity-60 data-[state=checked]:bg-ok"><Switch.Thumb className="absolute top-1 left-1 size-5 rounded-full bg-surface transition-transform data-[state=checked]:translate-x-5" /></Switch.Root>
+          <Switch.Root checked={on} disabled={busy} onCheckedChange={flip} aria-label="The two-party rule" className="relative h-7 w-12 rounded-full bg-risk transition-colors disabled:opacity-60 data-[state=checked]:bg-ok"><Switch.Thumb className="absolute top-1 left-1 size-5 rounded-full bg-surface transition-transform data-[state=checked]:translate-x-5" /></Switch.Root>
         </label>
       </section>
       {shell.workspace.frozen && (
@@ -54,7 +53,7 @@ export function RulesView({ policies }: { policies: PolicyView[] }) {
             ))}
           </ul>
         </section>); })}
-      <Dialog open={asking} onOpenChange={setAsking} title="Turn off the evidence rule?" className="max-w-md"
+      <Dialog open={asking} onOpenChange={setAsking} title="Turn off the two-party rule?" className="max-w-md"
         description="Requests will pass on one party’s word. In this practice company, the next fake bank change will go through.">
         <div className="flex justify-end gap-2"><Button onClick={() => setAsking(false)}>Keep it on</Button><Button look="danger" busy={busy} onClick={() => act(() => setEvidenceRule(false), () => setAsking(false))}>Turn it off</Button></div>
       </Dialog>

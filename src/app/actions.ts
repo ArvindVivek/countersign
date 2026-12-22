@@ -164,7 +164,7 @@ export async function setEvidenceRule(on: boolean): Promise<ActionResult> {
   return run("setEvidenceRule", async ({ ws, me }) => {
     if (!(await isDemo(ws))) return no("This rule can only be switched off in a practice company.");
     if (!(await inCharge(ws, me))) return no("Only the controller or the owner can change this rule.");
-    await changeSettings(ws, { evidenceRule: z.boolean().parse(on) }, me, on ? "Switched the evidence rule on" : "Switched the evidence rule off");
+    await changeSettings(ws, { evidenceRule: z.boolean().parse(on) }, me, on ? "Switched the two-party rule on" : "Switched the two-party rule off");
     return yes(on ? "The rule is on. Proof from one party does not count." : "The rule is off. This is how money gets stolen.");
   });
 }

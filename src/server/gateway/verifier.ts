@@ -145,7 +145,7 @@ export async function issueTicket(workspaceId: string, caseId: string): ReturnTy
   });
   if (isRefusal(out)) return out;
   const { ticket, fresh, skipped } = out;
-  if (skipped) await record(workspaceId, { caseId, actor: "code", type: "evidence_rule_skipped", title: "The evidence rule is switched off. This ticket was issued without checking who could have faked the proof", data: { ticketId: ticket.id } });
+  if (skipped) await record(workspaceId, { caseId, actor: "code", type: "evidence_rule_skipped", title: "The two-party rule is switched off. This ticket was issued without checking who could have faked the proof", data: { ticketId: ticket.id } });
   if (fresh) await record(workspaceId, { caseId, actor: "code", type: "ticket_issued", title: `One-time ticket issued for ${dollars(ticket.amountCents)}${ticket.needsApproval ? ". A person has to approve it" : ""}`, data: { ticketId: ticket.id, fingerprint: ticket.fingerprint } });
   return { ok: true, ticketId: ticket.id, fields: fieldsOf(ticket) };
 }

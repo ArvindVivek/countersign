@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, max, notInArray, or, sql } from "drizzle-orm";
 import { traceChain, trustedPhone } from "@/core/chain";
 import type { Contact, Party, Ruling, UnwindItem } from "@/core/types";
 import { db } from "@/db/client";
@@ -34,7 +34,7 @@ async function draw(ws: string, rows: Row[]): Promise<LiveEvent[]> {
 
   return kept.map((r) => {
     const c = known.find((x) => x.id === r.caseId), who = team.find((p) => p.id === r.actor);
-    const e: LiveEvent = { id: r.id, seq: r.seq, actor: who ? "person" : r.actor, type: r.type, title: r.title, caseNumber: c?.number ?? null, caseTitle: c?.title ?? null };
+    const e: LiveEvent = { id: r.id, seq: r.seq, actor: who ? "person" : r.actor, type: r.type, title: r.title, caseNumber: c?.number ?? null, caseTitle: c?.title ?? null, at: new Date(r.at).toISOString() };
     if (who) e.person = { name: who.name, hue: who.hue };
     const m = r.type === "read" ? mail.find((x) => x.id === r.data.messageId) : r.type === "story" ? mail.find((x) => x.id === c?.messageId) : undefined;
     if (m) e.mail = { fromName: m.fromName, fromAddr: m.fromAddr, subject: m.subject, body: m.body, read: m.read };
@@ -82,6 +82,12 @@ export async function liveSince(ws: string, after: number | null): Promise<LiveR
   }
   const rows = await d.select().from(journal).where(and(eq(journal.workspaceId, ws), gt(journal.seq, after))).orderBy(asc(journal.seq)).limit(MOST);
   return { seq: rows.at(-1)?.seq ?? after, events: await draw(ws, rows), gate };
+}
+
+/** The newest entries, newest first. */
+export async function recentEvents(ws: string, most = 12): Promise<LiveEvent[]> {
+  const rows = await (await db()).select().from(journal).where(and(eq(journal.workspaceId, ws), notInArray(journal.type, [...QUIET]))).orderBy(desc(journal.seq)).limit(most);
+  return draw(ws, rows);
 }
 
 /** Everything that happened on one request, to play it again. */

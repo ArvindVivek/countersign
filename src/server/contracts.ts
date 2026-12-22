@@ -118,8 +118,8 @@ export interface MapView {
 }
 export interface JournalView { entries: JournalEntry[]; intact: boolean; brokenAtSeq: number | null; total: number }
 export interface PolicyView { id: string; title: string; plain: string; rule: string /* pretty JSON */; layer: "swytchcode" | "verifier"; blockedCount: number }
-export interface StoryStep { index: number; date: string; title: string; body: string; cta: string }
-export interface StoryView { step: number; steps: StoryStep[]; focusCaseId: string | null; focusCaseNumber: number | null }
+export interface StoryStep { index: number; title: string; cta: string }
+export interface StoryView { step: number; steps: StoryStep[]; marks: { approval: number | null; change: number | null; unproven: number | null; lost: string | null } }
 export interface AttackDef { id: string; name: string; asks: string /* sponsor's question */; tries: string; expect: string; stoppedBy: string }
 export interface AttackRun { attackId: string; passed: boolean; steps: { label: string; result: GateResult }[]; summary: string; dollarsAttempted: number; dollarsLost: number }
 /** One thing that happened, with enough to draw it. Read from the journal and the gateway's own list (src/server/live.ts). */
@@ -129,6 +129,7 @@ export interface LiveCall {
 }
 export interface LiveEvent {
   id: string; seq: number | null; actor: string; type: string; title: string; caseNumber: number | null; caseTitle: string | null;
+  at?: string;
   person?: { name: string; hue: number };
   mail?: { fromName: string; fromAddr: string; subject: string; body: string; read: ReaderOutput | null };
   /** Only in a practice company, where calls are simulated. */

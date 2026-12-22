@@ -139,8 +139,8 @@ async function prove(st: S): Promise<Step> {
   const s = await load(st.ws, st.caseId!);
   const result = settle(s.claim, s.evidence, s.contacts);
   const ruleOff = !s.w.settings.evidenceRule;
-  await updateCase(st.ws, s.c.id, { ruling: result.ruling, rulingDetail: ruleOff ? { ...result, reason: "Not checked. The evidence rule is switched off." } : result });
-  if (ruleOff) await note(st.ws, s.c.id, "code", "rule_skipped", "WARNING: the evidence rule is switched off. This request goes ahead without proof.", { wouldHaveBeen: result });
+  await updateCase(st.ws, s.c.id, { ruling: result.ruling, rulingDetail: ruleOff ? { ...result, reason: "Not checked. The two-party rule was off for this one." } : result });
+  if (ruleOff) await note(st.ws, s.c.id, "code", "rule_skipped", "WARNING: the two-party rule is switched off. This request goes ahead without proof.", { wouldHaveBeen: result });
   else await note(st.ws, s.c.id, "code", "ruling", result.reason, { ruling: result.ruling, code: result.code, fewestForgers: result.fewestForgers, forgerGroup: result.forgerGroup });
   return { ruleOff };
 }
@@ -158,7 +158,7 @@ async function choosePlan(st: S, s: Loaded): Promise<Plan> {
   const view = viewOf(s, st.gaps, []);
   const allowed = allowedPlans(view);
   const stuck = view.gaps.some((g) => IMPOSSIBLE.includes(g));
-  if (st.ruleOff && !stuck) return byCode(isChange(s) ? "apply_change" : "pay", "The evidence rule is switched off, so this goes ahead on the sender's word.");
+  if (st.ruleOff && !stuck) return byCode(isChange(s) ? "apply_change" : "pay", "The two-party rule is switched off, so this goes ahead on the sender's word.");
   // The same evidence keeps the same plan, so a resumed run does not ask the model again.
   const same = s.c.plan && allowed.some((o) => o.action === s.c.plan!.action) && await planStands(st.ws, s, view.gaps);
   if (same) return s.c.plan!;

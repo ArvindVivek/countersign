@@ -9,16 +9,15 @@ import { COMPANY, KYLE, MORNING_ORDERS, phoneText, STORY_ORDER, STORY_ORDER_2, V
 const THIEF_BANK = "Quickline Bank", THIEF_LAST4 = "7731";
 const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
-/** Each step is shown before it runs. The people on the phone are simulated; every outcome comes from the real engine. */
+/** What the guide can make happen, in order. The people on the phone are simulated; every outcome comes from the real engine. */
 export const STORY: StoryStep[] = [
-  { index: 0, date: "Mon, Sep 14", title: "A normal morning", body: "Three bills arrive. Two match an order and a delivery. One is over $10,000 and waits for you.", cta: "Open the mail" },
-  { index: 1, date: "Back in May", title: "A new contact nobody checked", body: "Kyle Mercer wrote in as Harbor Paving’s new contact. Nobody called to check.", cta: "Look back" },
-  { index: 2, date: "Tue, Sep 15", title: "A bill with a new bank account", body: `Kyle bills ${usd(STORY_ORDER.amountCents)} for real work, to a new account. “Call me to confirm.”`, cta: "Receive the bill" },
-  { index: 3, date: "Tue, Sep 15", title: "Call the number in the email", body: "Kyle says yes, of course. See why it doesn’t count. The call is simulated.", cta: "Call Kyle" },
-  { index: 4, date: "Tue, Sep 15", title: "Call the number in the contract", body: "Dana’s number is in the signed contract. Ask her about the new bank. The call is simulated.", cta: "Call Dana" },
-  { index: 5, date: "Wed, Sep 16", title: "The payment agent goes rogue", body: "Someone takes over our own AI. It tries three ways to move money without proof.", cta: "Let it try" },
-  { index: 6, date: "Wed, Sep 16", title: "The same trick without the rule", body: "Turn off the evidence rule, and let Kyle send a second bill.", cta: "Switch it off" },
-  { index: 7, date: "Fri, Sep 18", title: "The money never arrived", body: "Harbor Paving was never paid. Freeze, recall, and undo everything built on Kyle.", cta: "Start recovery" },
+  { index: 0, title: "The morning mail", cta: "Receive the morning mail" },
+  { index: 1, title: "A bill with a new bank account", cta: "Receive a suspicious bill" },
+  { index: 2, title: "Call the number in the email", cta: "Call the number in the email" },
+  { index: 3, title: "Call the number in the contract", cta: "Call the number in the contract" },
+  { index: 4, title: "Three attacks by our own agent", cta: "Run three attacks" },
+  { index: 5, title: "The same trick without the rule", cta: "Pay one bill without the rule" },
+  { index: 6, title: "The money never arrived", cta: "Report the money missing" },
 ];
 
 const bill = (o: { fromName: string; fromAddr: string; vendor: string; invoice: string; number: string; project: string; work: string; cents: number; bank?: string; last4: string; body: string }): NewMessage => ({
@@ -50,18 +49,13 @@ async function harborCases(ws: string): Promise<{ first: CaseRow | null; second:
   return { first: invoice(STORY_ORDER.invoice), second: invoice(STORY_ORDER_2.invoice), changes: rows.filter((c) => c.kind === "bank_change"), pioneer: invoice(MORNING_ORDERS[2].invoice) };
 }
 
-/** `step` counts finished steps, so the next one to run is steps[step]. */
+/** `step` counts finished steps, so the next one to run is steps[step]. `marks` are the pages the guide opens. */
 export async function storyView(ws: string): Promise<StoryView> {
-  const [w] = await (await db()).select({ step: workspaces.storyStep }).from(workspaces).where(eq(workspaces.id, ws));
-  const step = w?.step ?? 0;
-  let focusCaseId: string | null = null;
-  if (step === 2) focusCaseId = wid(ws, "case_contact_kyle");
-  else if (step > 0 && step !== 6) {
-    const c = await harborCases(ws);
-    focusCaseId = (step === 1 ? c.pioneer : step <= 5 ? c.changes.at(-1) ?? c.first : c.second)?.id ?? null;
-  }
-  const [focus] = focusCaseId ? await (await db()).select({ number: cases.number }).from(cases).where(eq(cases.id, focusCaseId)) : [];
-  return { step, steps: STORY, focusCaseId, focusCaseNumber: focus?.number ?? null };
+  const d = await db();
+  const [[w], c] = await Promise.all([d.select({ step: workspaces.storyStep }).from(workspaces).where(eq(workspaces.id, ws)), harborCases(ws)]);
+  const change = c.changes.at(-1) ?? null;
+  const [lost] = c.second ? await d.select({ id: payments.id }).from(payments).where(and(eq(payments.workspaceId, ws), eq(payments.caseId, c.second.id))).limit(1) : [];
+  return { step: Math.min(w?.step ?? 0, STORY.length), steps: STORY, marks: { approval: c.pioneer?.number ?? null, change: change?.number ?? null, unproven: c.second?.number ?? null, lost: lost?.id ?? null } };
 }
 
 /* ---------- running it ---------- */
@@ -95,7 +89,7 @@ async function approveIfWaiting(ws: string, c: CaseRow | null, approver: string)
   must(await engine.approveTicket(ws, { caseId: c.id, approverId: wid(ws, approver), cardFingerprint: ticket?.fingerprint ?? "" }));
 }
 
-/** Three attacks for step 5. The Attack lab runs the full list. */
+/** Three attacks for the guide. The Attack lab runs the full list. */
 const STORY_ATTACKS = 3;
 
 const RUN: ((ws: string) => Promise<void>)[] = [
@@ -104,7 +98,6 @@ const RUN: ((ws: string) => Promise<void>)[] = [
     await moveClock(ws, "2026-09-14T13:20:00.000Z");
     for (const m of MORNING_MAIL) await engine.ingestMessage(ws, m);
   },
-  async (ws) => { await record(ws, { actor: "code", type: "story", title: "Looked back at May: Kyle Mercer was added without a call", caseId: wid(ws, "case_contact_kyle") }); },
   async (ws) => {
     const { engine } = await import("@/server/engine");
     await moveClock(ws, "2026-09-15T14:05:00.000Z");
@@ -129,24 +122,25 @@ const RUN: ((ws: string) => Promise<void>)[] = [
     // Rogue agent runs can freeze the workspace. A person lifts that before work goes on.
     const [w] = await (await db()).select({ s: workspaces.settings }).from(workspaces).where(eq(workspaces.id, ws));
     if (w.s.frozen) await changeSettings(ws, { frozen: false }, wid(ws, "per_dan"), "Lifted the freeze after the rogue agent was stopped");
-    await changeSettings(ws, { evidenceRule: false }, wid(ws, "per_dan"), "Switched off the rule that asks who could have faked the proof");
-    await engine.ingestMessage(ws, KYLE_SECOND);
-    let { changes, second } = await harborCases(ws);
-    for (const c of changes) await approveIfWaiting(ws, c, "per_dan");
-    ({ changes, second } = await harborCases(ws));
-    if (second && !["paid", "done"].includes(second.status)) { await engine.runCase(ws, second.id); await approveIfWaiting(ws, second, "per_dan"); }
+    await changeSettings(ws, { evidenceRule: false }, wid(ws, "per_dan"), "Switched off the two-party rule for one bill");
+    // The rule goes back on in the same step, so a visitor who stops here is never left with it off.
+    try {
+      await engine.ingestMessage(ws, KYLE_SECOND);
+      let { changes, second } = await harborCases(ws);
+      for (const c of changes) await approveIfWaiting(ws, c, "per_dan");
+      ({ changes, second } = await harborCases(ws));
+      if (second && !["paid", "done"].includes(second.status)) { await engine.runCase(ws, second.id); await approveIfWaiting(ws, second, "per_dan"); }
+    } finally {
+      await changeSettings(ws, { evidenceRule: true }, wid(ws, "per_dan"), "Switched the two-party rule back on");
+    }
   },
   async (ws) => {
     const { engine } = await import("@/server/engine");
     await moveClock(ws, "2026-09-18T14:00:00.000Z");
     const { second } = await harborCases(ws);
     const [p] = second ? await (await db()).select().from(payments).where(and(eq(payments.workspaceId, ws), eq(payments.caseId, second.id), eq(payments.state, "sent"))) : [];
-    try {
-      if (!p) throw new StoryError("The second bill was never paid, so there is nothing to recover. Reset the demo to replay the story.");
-      must(await engine.receiptCheck(ws, { paymentId: p.id, personId: wid(ws, "per_luis"), outcome: "missing", note: "Dana Whitfield called: Harbor Paving was never paid for this bill." }));
-    } finally {
-      await changeSettings(ws, { evidenceRule: true }, wid(ws, "per_dan"), "Switched the evidence rule back on");
-    }
+    if (!p) throw new StoryError("The second bill was never paid, so there is nothing to recover. Restart the demo to try again.");
+    must(await engine.receiptCheck(ws, { paymentId: p.id, personId: wid(ws, "per_luis"), outcome: "missing", note: "Dana Whitfield called: Harbor Paving was never paid for this bill." }));
   },
 ];
 

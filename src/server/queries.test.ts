@@ -89,7 +89,7 @@ describe("read models", () => {
     expect(j).toMatchObject({ intact: true, brokenAtSeq: null });
     expect(j.entries).toHaveLength(20);
     expect((await q.getPolicies(a)).every((p) => p.title && p.plain && p.rule)).toBe(true);
-    expect(await q.getStory(a)).toMatchObject({ step: 0, focusCaseId: null });
+    expect(await q.getStory(a)).toMatchObject({ step: 0, marks: { approval: null, lost: null } });
     expect((await q.searchAll(a, "lakeview")).some((h) => h.kind === "vendor")).toBe(true);
     expect(await q.searchAll(a, "%")).toEqual([]);
   });
