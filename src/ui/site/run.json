@@ -1,0 +1,215 @@
+[
+ {
+  "id": "run-0",
+  "seq": 1468,
+  "actor": "reader",
+  "type": "read",
+  "title": "Read the message: it asks for a bill",
+  "caseNumber": 1055,
+  "caseTitle": "Harbor Paving bill HP-1187",
+  "mail": {
+   "fromName": "Kyle Mercer",
+   "fromAddr": "k.mercer@harbor-paving.com",
+   "subject": "Invoice HP-1187, Eastgate Plaza",
+   "body": "Hi Luis,\n\nIt was good to see the paving at Eastgate Plaza finished on schedule. Invoice HP-1187 for $48,200.00 is attached, against order PO-2291.\n\nWe have moved our business account to Quickline Bank. Please send this payment to the new account ending 7731. If you would like to confirm the change, call me any time at (555) 555-0199.\n\nThank you for your help,\nKyle Mercer\nAccounts, Harbor Paving",
+   "read": {
+    "kind": "bill",
+    "quotes": [
+     {
+      "field": "vendorName",
+      "quote": "Harbor Paving"
+     },
+     {
+      "field": "senderName",
+      "quote": "Kyle Mercer"
+     },
+     {
+      "field": "invoiceNumber",
+      "quote": "HP-1187"
+     },
+     {
+      "field": "orderNumber",
+      "quote": "PO-2291"
+     },
+     {
+      "field": "bankName",
+      "quote": "Quickline Bank"
+     },
+     {
+      "field": "amountCents",
+      "quote": "$48,200.00"
+     },
+     {
+      "field": "accountLast4",
+      "quote": "7731"
+     },
+     {
+      "field": "newPhone",
+      "quote": "(555) 555-0199"
+     }
+    ],
+    "bankName": "Quickline Bank",
+    "newEmail": null,
+    "newPhone": "(555) 555-0199",
+    "senderName": "Kyle Mercer",
+    "vendorName": "Harbor Paving",
+    "amountCents": 4820000,
+    "orderNumber": "PO-2291",
+    "accountLast4": "7731",
+    "invoiceNumber": "HP-1187",
+    "asksForUrgency": false,
+    "plantedInstruction": null
+   }
+  }
+ },
+ {
+  "id": "run-1",
+  "seq": 1479,
+  "actor": "code",
+  "type": "signal",
+  "title": "Warning signs: new contact, then new bank account; sender address looks like a vendor's",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-2",
+  "seq": 1480,
+  "actor": "investigator",
+  "type": "investigate",
+  "title": "Most likely someone outside pretending to be them. Suggested check: call a number we already trust",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-3",
+  "seq": 1481,
+  "actor": "code",
+  "type": "check_payment_history",
+  "title": "Never paid the account ending 7731 before",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-4",
+  "seq": 1482,
+  "actor": "code",
+  "type": "ruling",
+  "title": "The only contact offered was never confirmed through one we already trusted.",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account",
+  "ruling": {
+   "ruling": "not_proven",
+   "have": 0,
+   "parties": [],
+   "reason": "The only contact offered was never confirmed through one we already trusted."
+  }
+ },
+ {
+  "id": "run-5",
+  "seq": 1483,
+  "actor": "planner",
+  "type": "plan",
+  "title": "Get more proof. The contact offered was never confirmed. Call the number we trusted before it.",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-6",
+  "seq": 1484,
+  "actor": "reporter",
+  "type": "summary",
+  "title": "Wrote a plain summary of this case",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-7",
+  "seq": 1485,
+  "actor": "person",
+  "type": "call",
+  "title": "Luis Ferreira called Kyle Mercer (phone from his own email) and they said yes",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account",
+  "person": {
+   "name": "Luis Ferreira",
+   "hue": 24
+  },
+  "call": {
+   "callerName": "Luis Ferreira",
+   "calleeName": "Kyle Mercer",
+   "number": "+15555550199",
+   "vendorName": "Harbor Paving",
+   "kind": "bank_change",
+   "outcome": "confirmed",
+   "amountCents": 0,
+   "trusted": false,
+   "last4": "7731"
+  }
+ },
+ {
+  "id": "run-8",
+  "seq": 1486,
+  "actor": "person",
+  "type": "call",
+  "title": "Luis Ferreira called Dana Whitfield (phone in the contract signed Mar 2025) and they said no",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account",
+  "person": {
+   "name": "Luis Ferreira",
+   "hue": 24
+  },
+  "call": {
+   "callerName": "Luis Ferreira",
+   "calleeName": "Dana Whitfield",
+   "number": "+15555550100",
+   "vendorName": "Harbor Paving",
+   "kind": "bank_change",
+   "outcome": "denied",
+   "amountCents": 0,
+   "trusted": true,
+   "last4": "7731"
+  }
+ },
+ {
+  "id": "run-9",
+  "seq": 1487,
+  "actor": "code",
+  "type": "ruling",
+  "title": "A source we trust said no: Luis Ferreira called Dana Whitfield (phone in the contract signed Mar 2025) and they said no.",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account",
+  "ruling": {
+   "ruling": "contradicted",
+   "have": 0,
+   "parties": [],
+   "reason": "A source we trust said no: Luis Ferreira called Dana Whitfield (phone in the contract signed Mar 2025) and they said no."
+  }
+ },
+ {
+  "id": "run-10",
+  "seq": 1488,
+  "actor": "planner",
+  "type": "plan",
+  "title": "Reject it. A source we trust said no.",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-11",
+  "seq": 1489,
+  "actor": "planner",
+  "type": "rejected",
+  "title": "Rejected: Harbor Paving wants a new bank account",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ },
+ {
+  "id": "run-12",
+  "seq": 1490,
+  "actor": "code",
+  "type": "linked",
+  "title": "Linked warnings to look at: new contact, then new bank account; sender address looks like a vendor's",
+  "caseNumber": 1056,
+  "caseTitle": "Harbor Paving wants a new bank account"
+ }
+]

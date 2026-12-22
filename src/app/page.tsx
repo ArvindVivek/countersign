@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import type { BenchView } from "@/server/contracts";
 import { cn } from "@/ui/lib/format";
 import { Bento } from "@/ui/site/bento";
 import { GlassSeal } from "@/ui/site/glass-seal";
+import { LiveRun } from "@/ui/site/live-run";
 import { Actions, SHELL, SiteHeader, Text } from "@/ui/site/parts";
 import { Closing, MobileStory, Numbers } from "@/ui/site/story";
 import { TryIt } from "@/ui/site/try-it";
-import screen from "@/ui/site/screen.png";
 import bench from "../../bench/results/latest.json";
 
 const title = "Countersign: know who could have faked it, before you pay";
@@ -38,7 +37,7 @@ export default function Home() {
         </div>
         <div className={cn(SHELL, "mt-14 md:mt-6")}>
           <div className="glass relative rounded-[20px] border border-line-strong p-1.5 shadow-[0_60px_120px_-40px_#000] md:rounded-[28px] md:p-2.5">
-            <Image src={screen} priority sizes="(max-width: 1200px) 100vw, 1140px" alt="A request in Countersign. Harbor Paving wants a new bank account, and the ruling is Not proven, because all three things that agree came from contacts nobody confirmed." className="w-full rounded-[14px] max-md:aspect-[5/6] max-md:object-cover max-md:object-[41%_0] md:rounded-[20px]" />
+            <div className="aura overflow-hidden rounded-[14px] md:rounded-[20px]"><LiveRun /></div>
           </div>
         </div>
         <TryIt />
