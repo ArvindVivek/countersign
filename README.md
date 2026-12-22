@@ -11,12 +11,12 @@ I built it for Holiday Hacks by Open Source for AI, on the Swytchcode and Adapti
 ## Try it in about 60 seconds
 
 1. Open [the start page](https://countersign-hq.vercel.app/start) and press "Open the practice company". You are now Maya, the controller (the person in charge of the company's books).
-2. The bar at the bottom runs a guided story. Press "Open the mail", then "Look back", then "Receive the bill". A man named Kyle has sent a real-looking $48,200 bill with a new bank account on it, and he would love for you to call him to confirm.
-3. Press "Call Kyle". He says yes, and you can see why his yes does not count: his number came from an email in May and nobody ever checked it.
-4. Press "Call Dana". Her number is in the signed contract, she says they never changed banks, and the bill gets paid to the old account.
-5. If you have another minute, finish the story to watch the same trick work with the rule switched off and then get undone, or open the Attack lab and press "Run all 12".
+2. The guide at the bottom walks you through the app, one page at a time. Press "Receive the morning mail", then "Receive a suspicious bill". A man named Kyle has sent a real-looking $48,200 bill with a new bank account on it, and he would love for you to call him to confirm.
+3. Press "Call the number in the email". He says yes, and you can see why his yes does not count: his number came from an email in May and nobody ever checked it.
+4. Press "Call the number in the contract". That is Dana, she says they never changed banks, and the bill gets paid to the old account.
+5. If you have another minute, keep pressing the button. The guide shows payments, vendors, the agents and the rules, then lets the same trick work once with the rule switched off and gets it undone. Or open the Attack lab and press "Run all 12".
 
-The public site makes real Swytchcode calls, so some steps can take 5 to 20 seconds there. The guided story uses saved answers from the hosted model, while an email you write yourself in the Attack lab is read live.
+The public site makes real Swytchcode calls, so some steps can take 5 to 20 seconds there. The guide uses saved answers from the hosted model, while an email you write yourself in the Attack lab is read live.
 
 ## The idea
 

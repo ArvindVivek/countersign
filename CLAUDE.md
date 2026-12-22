@@ -23,9 +23,9 @@ Swytchcode setup and live checks are in `docs/swytchcode.md`, training is in `do
 | `src/server/engine` | The LangGraph graph (`graph.ts`), intake, checks, changes, recovery |
 | `src/server/agents` | Reader, Investigator, Planner, Reporter, `llm.ts` (every model call), `wall.ts` |
 | `src/server/gateway` | Swytchcode (`swy.ts`), local stand-in, `verifier.ts`, bank, mail, alerts |
-| `src/server/attacks`, `src/server/seed` | Attack lab, practice company and guided story |
+| `src/server/attacks`, `src/server/seed` | Attack lab, practice company and the steps the guide runs |
 | `src/app`, `src/ui` | Pages, server actions, screens. The public page is `src/ui/site` |
-| `src/ui/live` | The player: system map, scenes, calls and the full-screen stage, all fed by the journal (`src/server/live.ts`) |
+| `src/ui/live` | Live work: `work.tsx` runs an action and follows the journal (`src/server/live.ts`), system map, calls, and the landing page's player |
 | `src/ui/kit` | Shared parts: cards, buttons, page frame, and the seal (`seal.tsx`) |
 | `src/company`, `bench`, `training` | Email generator, benchmarks, training data and the Adaption script |
 | `swytchcode/agent`, `swytchcode/vault` | The two Swytchcode projects. `policies.json` holds the rules |
@@ -42,7 +42,7 @@ git: never print, log or commit them.
 - The verifier reads everything again from the database and trusts nothing the caller sends.
 - Every rule in `policies.json` has its own tests, and the local evaluator must agree with Swytchcode.
 - Stripe is test mode only. The code ignores any key that does not start with `sk_test_`.
-- The design rules in `docs/design.md` hold: one picture (the seal), color only for parties and statuses, glass only for things
+- The design rules in `docs/design.md` hold: one picture (the seal), color only for statuses (the public page may use more), glass only for things
   that float, and as few words as possible.
 - Text for users is plain US English. No customer claims: the companies are made up.
 
@@ -70,12 +70,13 @@ git: never print, log or commit them.
 - **`.env.local` is read by `npm run dev` and `npm run start`.** If it sets `GATEWAY=swytchcode`, local clicks make real calls.
 - **Mail.** Never connect or use the owner's personal Gmail. The connect page accepts whichever account is picked, so only the
   project's own mailbox goes in `ALERT_TO`, and the app makes no mail call when the connected address is a different one.
-- **The run on the landing page is a real one.** `src/ui/site/run.json` is `/app/progress?case=1056` after "Call Dana", with the
+- **The run on the landing page is a real one.** `src/ui/site/run.json` is `/app/progress?case=1056` after the second call, with the
   email from case 1055 put first. Record it again when the events change. `seal.png` is the glass seal, used in the share image.
 - **Hydration error only with reduced motion.** `useReducedMotion` is false on the server. Never return different markup from it:
   hide with `motion-reduce:hidden`. The browser tests run with reduced motion, so also look at the site without it.
-- **A test finds two of something.** Next keeps the last page in the document, hidden, and the story bar exists once for desktop
-  and once for phones. Look things up by role, which skips what is hidden.
+- **A test finds two of something.** Next keeps the last page in the document, hidden. Look things up by role, which skips what is hidden.
+- **The guide opens a page and nothing gets a frame.** Each stop in `src/ui/shell/stops.ts` looks for `data-tour="<target>"` on the page.
+  Tabs live in the address (`?tab=`), so a stop can open one even after another was picked by hand.
 - **Next.js 16** differs from older versions. Read the guide in `node_modules/next/dist/docs/` before changing pages.
 
 ## Deploy
@@ -84,7 +85,7 @@ The site is deployed by hand from a clean clone, so files that are not committed
 2. If `drizzle/` has a new file, apply it to the hosted database by hand first. The app runs migrations only on the local one.
 3. Make a fresh clone, link it to the Vercel project, and in it run `vercel deploy --prod --scope arvindviveks-projects`.
 4. Open `/api/health` on the site. It should say `"ok":true`, `"gateway":"swytchcode"` and `"reader":"auto"`.
-5. Click through the guided story once, or run the hosted browser tests.
+5. Click through the guide once, or run the hosted browser tests.
 
 Files the server reads by path (`swytchcode/`, `fixtures/llm/`, `drizzle/`, `bench/results/`) must be listed in
 `outputFileTracingIncludes` in `next.config.ts`, or they are missing on Vercel.
