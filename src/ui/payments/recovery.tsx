@@ -5,7 +5,7 @@ import type { RecoveryView } from "@/server/contracts";
 import { Section } from "@/ui/kit/bits";
 import { Button } from "@/ui/kit/button";
 import { toast } from "@/ui/kit/toast";
-import { cn, fullTime, money, time } from "@/ui/lib/format";
+import { cn, money, time } from "@/ui/lib/format";
 import { useNow } from "@/ui/shell/context";
 
 const WINDOW = 72 * 3600_000;
@@ -24,22 +24,23 @@ export function Recovery({ data }: { data: RecoveryView }) {
   const frozen = data.unwind.filter((u) => u.action === "freeze" || u.action === "recall");
   return (
     <>
-      <section className="rounded-lg border border-risk px-4 py-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-          <div><p className="text-2xl font-semibold tabular-nums">{left ? `${h} h ${String(m).padStart(2, "0")} min left` : "The 72 hours are over"}</p><p className="text-ink-2">Banks can most often pull money back within 72 hours of sending it. This runs until {fullTime(data.deadlineAt)}.</p></div>
+      <section className="card relative overflow-hidden p-5 md:p-6">
+        <i aria-hidden className="pointer-events-none absolute -top-28 -left-16 size-72 rounded-full bg-risk opacity-[0.16] blur-3xl" />
+        <div className="relative">
+          <div><p className="text-3xl font-semibold tracking-tight text-risk tabular-nums">{left ? `${h} h ${String(m).padStart(2, "0")} min left` : "The 72 hours are over"}</p><p className="text-ink-2">Banks can most often pull money back within 72 hours of sending it.</p></div>
         </div>
-        <div className="relative mt-3 h-2 rounded-full bg-selected" role="img" aria-label={`${Math.round(used * 72)} of 72 hours used`}><div className="absolute inset-y-0 left-0 rounded-full bg-risk" style={{ width: `${Math.max(1, used * 100)}%` }} /></div>
+        <div className="relative mt-5 h-2 rounded-full bg-selected" role="img" aria-label={`${Math.round(used * 72)} of 72 hours used`}><div className="absolute inset-y-0 left-0 rounded-full bg-risk" style={{ width: `${Math.max(1, used * 100)}%` }} /></div>
         <div className="mt-1 flex justify-between text-xs text-ink-3"><span>Sent</span><span>24 h</span><span>48 h</span><span>72 h</span></div>
       </section>
       {frozen.length > 0 && (
-        <Section title="Stopped right away" className="mt-5">
+        <Section title="Stopped right away">
           <ul className="grid grid-cols-1 gap-1.5">{frozen.map((f) => <li key={f.id} className="flex items-center gap-2">{f.action === "freeze" ? <Snowflake size={14} className="text-warn" /> : <Undo2 size={14} className="text-risk" />}<span className="min-w-0 flex-1 truncate">{f.label}</span><span className="text-ink-2">{f.action === "freeze" ? "Frozen" : "Recall asked"}</span>{f.amountCents !== undefined && !f.label.includes(money(f.amountCents)) && <span className="num w-28 text-right">{money(f.amountCents)}</span>}</li>)}</ul>
         </Section>
       )}
-      <Section title="What rested on the lie" note="When one fact turns out false, everything built on it falls too."><Tree items={data.unwind} /></Section>
+      <Section title="What rested on the lie"><Tree items={data.unwind} /></Section>
       <Section title="Recall packet" note="What the bank’s fraud desk will ask for, ready to send."
         aside={<div className="flex gap-2"><Button size="sm" onClick={() => copy(data.packet.text)}><Copy size={14} />Copy</Button><Button size="sm" onClick={() => window.print()}><Printer size={14} />Print</Button></div>}>
-        <div data-print className="rounded-lg border border-line-strong p-5">
+        <div data-print className="rounded-lg border border-line bg-raised p-5">
           <h3 className="text-base font-semibold">{data.packet.title}</h3>
           <dl className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-[180px_minmax(0,1fr)]">{data.packet.lines.map((l) => <div key={l.label} className="contents"><dt className="text-ink-2">{l.label}</dt><dd className="break-words max-sm:mb-1.5">{l.value}</dd></div>)}</dl>
           <h4 className="mt-5 font-medium">What happened</h4>

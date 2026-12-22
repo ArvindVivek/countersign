@@ -29,10 +29,10 @@ export default async function Page({ params }: PageProps<"/app/payments/[id]">) 
   return (
     <>
       <PageHead title={`${money(p.amountCents)} to ${p.vendorName}`} note={s.note}>{p.state === "sent" && <ReceiptButtons paymentId={p.id} />}</PageHead>
-      <Wrap className="max-w-[920px]">
-        {p.state === "sent" && <p className="mb-5 max-w-[68ch]"><span className="font-medium">Did it arrive?</span> <span className="text-ink-2">Ask {p.vendorName} on the number we already trust. A yes closes this payment. A no starts the recall right away.</span></p>}
+      <Wrap className="max-w-[980px]">
+        {p.state === "sent" && <p className="card px-5 py-4 text-base"><span className="font-semibold">Did it arrive?</span> <span className="text-ink-2">Ask {p.vendorName} on the number we already trust.</span></p>}
         {recovery && <Recovery data={recovery} />}
-        <dl className="mt-1 grid grid-cols-2 gap-x-8 gap-y-3 border-t border-line pt-5 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-xs text-ink-3">{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl className="card grid grid-cols-2 gap-x-8 gap-y-4 p-5 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-xs text-ink-3">{k}</dt><dd>{v}</dd></div>)}</dl>
       </Wrap>
     </>
   );

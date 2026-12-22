@@ -1,3 +1,3 @@
 import { PageSkeleton } from "@/ui/kit/page";
 
-export default function Loading() { return <PageSkeleton title="Payments" note="Every payment we sent, and whether the vendor says it arrived." />; }
+export default function Loading() { return <PageSkeleton title="Payments" stats={3} rows={8} />; }
