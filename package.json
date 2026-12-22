@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "e2e:live": "playwright test -c e2e-live.config.ts",
     "gate": "npm run test && npm run typecheck && npm run lint && npm run build && npm run e2e"
   },
   "dependencies": {
