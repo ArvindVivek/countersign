@@ -64,6 +64,7 @@ export function fewestForgers(items: Evidence[]): { count: number; group: Party[
   return { count: Math.max(3, separate), group: named(group) };
 }
 
+const SENDER_WORDS: Evidence["kind"][] = ["email", "attachment", "portal_entry"];
 /** Decides whether the request is proven. Same input, same answer, no AI. */
 export function settle(claim: Claim, evidence: Evidence[], contacts: Contact[]): RulingResult {
   const asking = claimParties(claim);
@@ -93,6 +94,8 @@ export function settle(claim: Claim, evidence: Evidence[], contacts: Contact[]):
     if (e.result === "nothing") return "Nothing was found";
     if (chainProblem) return chainProblem;
     if (e.result === "confirmed" && e.forgers.length === 0) return "We do not know who could have faked this";
+    // Anyone can open a mailbox, so words from an address that is not in our records are not a second party.
+    if (e.result === "confirmed" && !e.contactId && SENDER_WORDS.includes(e.kind)) return "Came from an address we do not know";
     if (e.result === "denied" && e.forgers.length > 0 && e.forgers.every((p) => askingKeys.has(partyKey(p))))
       return "Only the person asking controls this source";
     return null;

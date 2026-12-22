@@ -136,7 +136,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
     log(plusMin(last, 1), caseId, "code", "ruling", ruling.reason, { ruling: ruling.ruling, code: ruling.code, fewestForgers: ruling.fewestForgers });
     return { ruling, evidenceIds: evidence.map((e) => e.id) };
   }
-  const emailEvidence = (addr: string, when: string, label: string, contactId: string | null, kind: "email" | "attachment" = "email"): EvidenceSeed => ({ kind, label, result: "confirmed", forgers: [mbox(addr)], at: when, contactId });
+  const emailEvidence = (addr: string, when: string, label: string, contactId: string | null, kind: "email" | "attachment" = "email", result: "confirmed" | "nothing" = "confirmed"): EvidenceSeed => ({ kind, label, result, forgers: [mbox(addr)], at: when, contactId });
   const call = (o: { contactId: string; number: string; caller: string; when: string; result: EvidenceResult; label: string; detail?: string }): EvidenceSeed =>
     ({ kind: "phone_call", label: o.label, result: o.result, forgers: [tel(o.number), emp(o.caller)], at: o.when, contactId: id(o.contactId), recordedCall: true, actorId: id(o.caller), detail: o.detail });
 
@@ -350,7 +350,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
       plan: o.open ? { action: "check_more", why: "A pay account change always needs a call to the number in the hiring file.", by: "code" } : { action: "apply_change", why: "Confirmed on the number in the hiring file.", by: "planner" },
       summary: o.open ? `This came from an address we have never seen. Call ${p.name} on the number in the hiring file.` : `${p.name} confirmed the change on the number in the hiring file.`,
       evidence: [
-        emailEvidence(o.from, opened, `An email in ${p.name}'s name asked for the change`, known ? id(`ct_${p.id}_email`) : null),
+        emailEvidence(o.from, opened, `An email in ${p.name}'s name asked for the change`, known ? id(`ct_${p.id}_email`) : null, "email", known ? "confirmed" : "nothing"),
         ...(o.open ? [] : [call({ contactId: `ct_${p.id}_phone`, number: p.phone, caller: "per_priya", when: plusMin(opened, 40), result: "confirmed", label: `Priya Nair called ${p.name} on the hiring file number and they said yes` })]),
       ],
     });

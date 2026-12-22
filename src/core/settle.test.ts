@@ -48,8 +48,14 @@ describe("what counts", () => {
     ]);
   });
   it("counts five things from one mailbox as one party", () => {
-    const five = [1, 2, 3, 4, 5].map((n) => item(`m${n}`, { forgers: [n % 2 ? "mailbox:dana@harborpaving.com" : "mailbox:Dana+x@HarborPaving.com"] }));
+    const five = [1, 2, 3, 4, 5].map((n) => item(`m${n}`, { contactId: "con_mail", forgers: [n % 2 ? "mailbox:dana@harborpaving.com" : "mailbox:Dana+x@HarborPaving.com"] }));
     expect(settle(claim("bill"), five, contacts)).toMatchObject({ code: "one_party", fewestForgers: 1 });
+  });
+  it("does not count an email from an address nobody has on file as a second party", () => {
+    const stranger = item("stranger", { forgers: ["mailbox:anyone@mail.example"], contactId: null });
+    const r = settle(claim("payroll_change"), [stranger, call], contacts);
+    expect(r).toMatchObject({ ruling: "not_proven", code: "one_party", counted: ["call"] });
+    expect(r.ignored).toEqual([{ id: "stranger", why: "Came from an address we do not know" }]);
   });
   it("refuses a call that is not recorded, has no contact, or was logged by the requester", () => {
     expect(code(claim("bank_change"), [email, { ...call, recordedCall: false }], contacts)).toBe("needs_trusted_call");

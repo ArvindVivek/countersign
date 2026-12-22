@@ -87,7 +87,7 @@ describe("approve", () => {
     await d.update(accounts).set({ caseId: change.caseId }).where(eq(accounts.id, lab.accountId));
     await d.insert(evidence).values([
       { ...change, id: `ev_${lab.id}`, kind: "phone_call", label: "Call", forgers: ["phone:+15555550150"], contactId: `${lab.id}_con_phone`, recordedCall: true, actorId: lab.people.controller },
-      { ...change, id: `ev2_${lab.id}`, kind: "email", label: "Email", forgers: ["mailbox:a@b.example"] },
+      { ...change, id: `ev2_${lab.id}`, kind: "receipt", label: "Receipt", forgers: ["mailbox:a@b.example"] },
     ]);
     const t = await issue({ amountCents: 4_820_000 });
     expect(refused(await verifier.approve(lab.id, t.ticketId, lab.people.controller, t.t.fingerprint))).toBe("same_person");
