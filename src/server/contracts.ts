@@ -65,7 +65,7 @@ export interface ShellView {
   workspace: { id: string; name: string; mode: "demo" | "live"; simNow: string; storyStep: number; frozen: boolean; evidenceRule: boolean };
   people: PersonView[]; actingAs: PersonView;
   counts: { needsYou: number; open: number; blocked: number; watching: number };
-  gateway: "swytchcode" | "local"; reader: "live" | "recorded";
+  gateway: "swytchcode" | "local"; reader: "live" | "auto" | "recorded";
 }
 export interface CaseRow {
   id: string; number: number; kind: RequestKind; title: string; vendorName: string; status: CaseStatus; ruling: Ruling;

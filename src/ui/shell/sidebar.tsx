@@ -73,7 +73,7 @@ export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: 
             {shell.workspace.frozen && <p className="mb-1 flex items-center gap-1.5 text-risk"><TriangleAlert size={12} />Payments are frozen</p>}
             {!shell.workspace.evidenceRule && <p className="mb-1 flex items-center gap-1.5 text-risk"><TriangleAlert size={12} />Evidence rule is off</p>}
             <p>Gateway: {shell.gateway === "swytchcode" ? "Swytchcode" : "practice mode"}</p>
-            <p>Reader: {shell.reader === "live" ? "live model" : "recorded answers"}</p>
+            <p>Reader: {{ live: "live AI", auto: "live AI, saved for the story", recorded: "saved answers" }[shell.reader]}</p>
           </div>
         )}
       </div>
