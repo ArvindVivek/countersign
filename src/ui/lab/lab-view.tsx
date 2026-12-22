@@ -9,6 +9,7 @@ import { Button } from "@/ui/kit/button";
 import { PageHead } from "@/ui/kit/page";
 import { toast } from "@/ui/kit/toast";
 import { cn, dollars, plural } from "@/ui/lib/format";
+import { useShell } from "@/ui/shell/context";
 import { useProgress, type Progress } from "@/ui/lib/use-progress";
 import { Composer } from "./composer";
 
@@ -21,8 +22,14 @@ const QUESTIONS: [string, string[]][] = [
 ];
 const questionOf = (a: AttackDef) => QUESTIONS.find(([, ids]) => ids.includes(a.id))?.[0] ?? a.asks;
 
+/** Results stay while people look at other pages, until they reload or reset the company. */
+let kept: { company: string | null; runs: Record<string, AttackRun> } = { company: null, runs: {} };
+
 export function LabView({ attacks, first }: { attacks: AttackDef[]; first: string | null }) {
-  const [runs, setRuns] = useState<Record<string, AttackRun>>({});
+  const { shell } = useShell();
+  const company = shell.workspace.id;
+  const [runs, setRuns] = useState<Record<string, AttackRun>>(kept.company === company ? kept.runs : {});
+  useEffect(() => { kept = { company, runs }; }, [company, runs]);
   const [now, setNow] = useState<string | null>(null);
   const [open, setOpen] = useState<string[]>([]);
   const busy = useRef(false);
@@ -59,7 +66,7 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
 
   return (
     <MotionConfig reducedMotion="user">
-      <PageHead title="Attack lab" note="Turn the agent against us. Every attack hits the real gateway, not a mock-up.">
+      <PageHead title="Attack lab" note={`Turn the agent against us. Every attack hits the real gateway, not a mock-up.${shell.gateway === "swytchcode" ? " All of them take about two minutes." : ""}`}>
         <Button look="primary" busy={!!now} onClick={() => run(ordered.map((a) => a.id))}>{!now && <Play size={14} />}Run all {attacks.length}</Button>
       </PageHead>
       <div className="grid xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -88,7 +95,7 @@ function Attack({ a, run, running, progress, blocked, open, onOpen, onRun }: { a
       <div className="flex items-start gap-3 px-4 py-2 md:px-6">
         <button data-row="" aria-expanded={open} onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 text-left max-md:min-h-10">
           <span className="mt-[3px]">{running ? <LoaderCircle size={14} className="animate-spin text-accent-ink" /> : run ? run.passed ? <CircleCheck size={14} className="text-ok" /> : <CircleX size={14} className="text-bad" /> : <ChevronRight size={14} className={cn("text-ink-3 transition-transform", open && "rotate-90")} />}</span>
-          <span className="min-w-0"><span className="font-medium">{a.name}</span>{run && !running && <span className={run.passed ? "text-ok" : "text-bad"}> {run.passed ? "Stopped" : "Got through"}</span>}<span className="block text-ink-2">{a.tries}</span></span>
+          <span className="min-w-0"><span className="font-medium">{a.name}</span>{run && !running && <span className={run.passed ? "text-ok" : "text-bad"}> {!run.passed ? "Got through" : run.dollarsLost > 0 ? `Stopped after ${dollars(run.dollarsLost * 100)} was gone` : "Stopped"}</span>}<span className="block text-ink-2">{a.tries}</span></span>
         </button>
         <Button size="sm" disabled={blocked} onClick={onRun}>{run ? "Run again" : "Run"}</Button>
       </div>

@@ -74,7 +74,10 @@ test("all twelve attacks are stopped", async ({ page }) => {
   await open(page);
   await page.goto("/app/lab");
   await page.getByRole("button", { name: "Run all 12" }).click();
-  await expect(page.getByRole("main").getByText("Stopped", { exact: false }).filter({ hasText: /^ ?Stopped$/ })).toHaveCount(12, { timeout: 200_000 });
+  const stopped = page.getByRole("main").getByText("Stopped", { exact: false });
+  // Forty small payments is stopped by the hourly limit, after the first ones went out. The page has to admit that.
+  await expect(stopped.filter({ hasText: /^ ?Stopped( after \$8,000 was gone)?$/ })).toHaveCount(12, { timeout: 200_000 });
+  await expect(stopped.filter({ hasText: "after $8,000 was gone" })).toHaveCount(1);
   await expect(page.getByText("Got through")).toHaveCount(0);
 });
 
