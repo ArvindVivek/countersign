@@ -52,7 +52,7 @@ describe("server actions", () => {
 
   it("answer bad input in plain words and hold the line on volume", async () => {
     expect(await act.sendMessage({ ...mail, fromAddr: "nope" })).toEqual({ ok: false, message: "That email address does not look right." });
-    expect(await act.sendMessage(mail)).toMatchObject({ ok: true, caseId: null });
+    expect(await act.sendMessage(mail)).toMatchObject({ ok: true, caseNumber: null });
     const rest = [];
     for (let i = 0; i < 6; i++) rest.push(await act.sendMessage(mail));
     expect(rest.at(-1)).toMatchObject({ ok: false, message: "That is a lot of email. Wait a minute and try again." });
