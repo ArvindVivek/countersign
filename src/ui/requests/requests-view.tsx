@@ -118,7 +118,7 @@ function RequestRow({ r, compact, on, onPick }: { r: CaseRow; compact?: boolean;
         // A mouse click picks the row; Enter (detail 0) and double click open the page.
         onClick={onPick && ((e) => { if (e.detail === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onPick(r.number); } })}
         className={cn("grid items-center gap-x-3 border-b border-line px-4 py-2 outline-offset-[-2px] hover:bg-hover focus-visible:bg-hover md:px-5", on && "bg-selected hover:bg-selected",
-          compact ? "grid-cols-[16px_minmax(0,1fr)_auto]" : "grid-cols-[16px_minmax(0,1fr)_auto] @min-[820px]:grid-cols-[16px_36px_minmax(0,5fr)_minmax(0,3fr)_minmax(0,4fr)_116px_112px_36px_20px]")}>
+          compact ? "grid-cols-[16px_minmax(0,1fr)_auto]" : "grid-cols-[16px_minmax(0,1fr)_auto] @min-[820px]:grid-cols-[16px_36px_minmax(0,21fr)_minmax(0,10fr)_minmax(0,18fr)_92px_108px_36px_20px]")}>
         <Tip text={K.label}><K.icon size={16} className="text-ink-3 max-md:self-start max-md:mt-0.5" /></Tip>
         {compact ? <Stacked r={r} /> : (
           <>
@@ -150,11 +150,11 @@ function Stacked({ r }: { r: CaseRow }) {
 
 function Board({ rows }: { rows: CaseRow[] }) {
   return (
-    <div className="quiet-scroll grid min-h-0 flex-1 auto-cols-[minmax(264px,1fr)] grid-flow-col divide-x divide-line overflow-x-auto">
+    <div className="quiet-scroll grid min-h-0 flex-1 content-start bg-raised max-[1289px]:overflow-y-auto sm:max-[1289px]:grid-cols-2 min-[1290px]:grid-cols-4 min-[1290px]:content-stretch min-[1290px]:divide-x min-[1290px]:divide-line">
       {GROUPS.map((g) => {
         const mine = rows.filter((r) => groupOf(r) === g.id);
         return (
-          <section key={g.id} aria-label={g.label} className="quiet-scroll min-w-0 overflow-y-auto bg-raised px-2 pb-4">
+          <section key={g.id} aria-label={g.label} className="quiet-scroll min-w-0 px-2 pb-4 min-[1290px]:overflow-y-auto">
             <h2 className="sticky top-0 z-10 bg-raised px-1 py-2 font-medium">{g.label} <span className="num font-normal text-ink-3">{mine.length}</span></h2>
             {!mine.length && <p className="px-1 text-ink-3">{g.empty}</p>}
             <ul className="grid grid-cols-1 gap-1.5">{mine.slice(0, 20).map((r) => { const K = KIND[r.kind], R = rowLook(r); return (

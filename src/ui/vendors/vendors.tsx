@@ -30,7 +30,7 @@ export function AccountHistory({ accounts }: { accounts: VendorView["accounts"] 
   if (!accounts.length) return <p className="text-ink-2">No account has been proven yet.</p>;
   return <ul className="grid grid-cols-1 gap-1.5">{accounts.map((a) => (
     <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,2fr)]">
-      <span className="truncate">{a.bankName} <span className="text-ink-2">ending</span> <span className="num">{a.last4}</span></span>
+      <span className="min-w-0 break-words">{a.bankName} <span className="text-ink-2">ending</span> <span className="num">{a.last4}</span></span>
       <span className={a.state === "on_file" ? "text-ok" : a.state === "proposed" ? "text-warn" : "text-bad"}>{ACCOUNT[a.state]}</span>
       <span className="text-ink-2">Since {dayYear(a.since)}{a.timesPaid ? `, paid ${plural(a.timesPaid, "time")}` : ", never paid"}</span>
     </li>))}</ul>;
@@ -56,7 +56,7 @@ export function BeliefSlider({ facts, accounts, contacts }: Pick<VendorView, "fa
         <input type="range" min={0} max={days} value={at} onChange={(e) => setAt(Number(e.target.value))} aria-valuetext={dayYear(new Date(when).toISOString())} className="h-6 min-w-48 flex-1 accent-(--c-accent-ink) max-md:h-10" />
       </label>
       <ul className="mt-2 grid min-h-24 content-start gap-1">
-        {held.map((f) => <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto]"><span className="truncate text-ink-2">{factName(f.key)}</span><span className="min-w-0 break-words max-sm:order-3 max-sm:col-span-2">{factValue(f)}</span><span className={cn("text-xs leading-5", f.state === "false" ? "text-bad" : "text-ink-3")}>{f.state === "false" ? "Turned out false" : `since ${dayYear(f.validFrom)}`}</span></li>)}
+        {held.map((f) => <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_116px]"><span className="truncate text-ink-2">{factName(f.key)}</span><span className="min-w-0 break-words max-sm:order-3 max-sm:col-span-2">{factValue(f)}</span><span className={cn("text-right text-xs leading-5", f.state === "false" ? "text-bad" : "text-ink-3")}>{f.state === "false" ? "Turned out false" : `since ${dayYear(f.validFrom)}`}</span></li>)}
         {!held.length && <li className="text-ink-2">Nothing yet on that day.</li>}
       </ul>
     </div>

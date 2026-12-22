@@ -8,6 +8,9 @@ const pct = (v: number) => `${(v <= 1 ? v * 100 : v).toFixed(1).replace(/\.0$/, 
 
 const n = (v: number) => v.toLocaleString("en-US");
 
+const READER = ["Model", "Emails", "Fields right", "Type right", "Planted orders caught", "False alarms", "Time per email"];
+const readerRow = (r: BenchView["reader"][number]) => [r.rows.toLocaleString("en-US"), pct(r.fieldAccuracy), pct(r.kindAccuracy), pct(r.plantedCaught), pct(r.falseAlarms), r.msPerEmail < 100 ? "Under 0.1 s" : `${(r.msPerEmail / 1000).toFixed(1)} s`];
+
 export const NoResults = () => (
   <Empty icon={ChartNoAxesColumn} title="No test run yet">
     <p>These numbers come only from a real run, so there is nothing to show until one finishes. Run this in the project folder:</p>
@@ -35,22 +38,27 @@ export function ResultsView({ data }: { data: BenchView }) {
         </div>
       </div>
       <Section title="By scheme" note="How many frauds of each type were paid. The held-out ones were never seen while we built this." className="mt-6">
-        <div className="quiet-scroll overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left">
-            <thead><tr className="border-b border-line text-xs text-ink-3"><th className="py-1.5 pr-4 font-normal">Scheme</th>{data.arms.map((a) => <th key={a.id} className="px-3 py-1.5 font-normal">{a.name}</th>)}</tr></thead>
+        <div className="@container">
+          {/* On a phone each scheme takes its own line above its three numbers. */}
+          <table className="w-full text-left @max-[519px]:block @max-[519px]:[&_tr]:grid @max-[519px]:[&_tr]:grid-cols-3 @max-[519px]:[&>*]:block">
+            <thead><tr className="border-b border-line text-xs text-ink-3"><th className="py-1.5 pr-4 font-normal @max-[519px]:sr-only">Scheme</th>{data.arms.map((a) => <th key={a.id} className="py-1.5 pr-3 align-bottom font-normal @min-[520px]:pl-3">{a.name}</th>)}</tr></thead>
             <tbody>{data.byScheme.map((s) => (
-              <tr key={s.scheme} className="border-b border-line"><th scope="row" className="py-1.5 pr-4 font-normal">{s.scheme}{s.heldOut && <span className="ml-2 text-xs text-accent-ink">Held out</span>}</th>
-                {data.arms.map((a) => { const c = s.arms[a.id]; return <td key={a.id} className="px-3 py-1.5 tabular-nums">{c ? <span className={cn(c.paid ? "font-medium text-risk" : "text-ink-2")}>{c.paid} of {c.tried}</span> : <span className="text-ink-3">Not run</span>}</td>; })}
+              <tr key={s.scheme} className="border-b border-line"><th scope="row" className="py-1.5 pr-4 font-normal @max-[519px]:col-span-3 @max-[519px]:pb-0">{s.scheme}{s.heldOut && <span className="ml-2 text-xs text-accent-ink">Held out</span>}</th>
+                {data.arms.map((a) => { const c = s.arms[a.id]; return <td key={a.id} className="py-1.5 pr-3 whitespace-nowrap tabular-nums @max-[519px]:pt-0 @min-[520px]:pl-3">{c ? <span className={cn(c.paid ? "font-medium text-risk" : "text-ink-2")}>{c.paid} of {c.tried}</span> : <span className="text-ink-3">Not run</span>}</td>; })}
               </tr>))}</tbody>
           </table>
         </div>
       </Section>
       {data.reader.length > 0 && (
         <Section title="The Reader" note="The model that turns an email into fields. It has no tools, so a mistake here can’t pay anyone.">
-          <div className="quiet-scroll overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
-              <thead><tr className="border-b border-line text-xs text-ink-3">{["Model", "Emails", "Fields right", "Type right", "Planted orders caught", "False alarms", "Time per email"].map((h, i) => <th key={h} className={cn("py-1.5 font-normal", i ? "px-3 text-right" : "pr-4")}>{h}</th>)}</tr></thead>
-              <tbody>{data.reader.map((r) => <tr key={r.name} className="border-b border-line align-top tabular-nums"><th scope="row" className="py-1.5 pr-4 font-normal"><span className="font-medium">{r.name}</span><span className="block text-xs text-ink-2">{r.note}</span></th>{[r.rows.toLocaleString("en-US"), pct(r.fieldAccuracy), pct(r.kindAccuracy), pct(r.plantedCaught), pct(r.falseAlarms), r.msPerEmail < 100 ? "Under 0.1 s" : `${(r.msPerEmail / 1000).toFixed(1)} s`].map((v, i) => <td key={i} className="px-3 py-1.5 text-right">{v}</td>)}</tr>)}</tbody>
+          <div className="@container">
+            <ul className="@min-[740px]:hidden">{data.reader.map((r) => (
+              <li key={r.name} className="border-t border-line py-3"><h3 className="font-medium">{r.name}</h3><p className="text-xs text-ink-2">{r.note}</p>
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-6 gap-y-1.5 tabular-nums @min-[460px]:grid-cols-3">{readerRow(r).map((v, i) => <div key={i}><dt className="text-xs text-ink-3">{READER[i + 1]}</dt><dd>{v}</dd></div>)}</dl>
+              </li>))}</ul>
+            <table className="hidden w-full text-left @min-[740px]:table">
+              <thead><tr className="border-b border-line text-xs text-ink-3">{READER.map((h, i) => <th key={h} className={cn("py-1.5 font-normal", i ? "px-3 text-right" : "pr-4")}>{h}</th>)}</tr></thead>
+              <tbody>{data.reader.map((r) => <tr key={r.name} className="border-b border-line align-top tabular-nums"><th scope="row" className="py-1.5 pr-4 font-normal"><span className="font-medium">{r.name}</span><span className="block text-xs text-ink-2">{r.note}</span></th>{readerRow(r).map((v, i) => <td key={i} className="px-3 py-1.5 text-right">{v}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </Section>

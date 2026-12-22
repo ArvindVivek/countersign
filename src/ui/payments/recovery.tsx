@@ -10,6 +10,12 @@ import { useNow } from "@/ui/shell/context";
 
 const WINDOW = 72 * 3600_000;
 
+/** Async, so a browser with no clipboard at all lands in the same catch as one that refuses. */
+async function copy(text: string) {
+  try { await navigator.clipboard.writeText(text); toast("Copied the recall packet"); }
+  catch (e) { console.warn(e); toast("Your browser blocked the copy. Use Print instead.", "bad"); }
+}
+
 export function Recovery({ data }: { data: RecoveryView }) {
   const now = useNow();
   const left = Math.max(0, Date.parse(data.deadlineAt) - Date.parse(now));
@@ -32,7 +38,7 @@ export function Recovery({ data }: { data: RecoveryView }) {
       )}
       <Section title="What rested on the lie" note="When one fact turns out false, everything built on it falls too."><Tree items={data.unwind} /></Section>
       <Section title="Recall packet" note="What the bank’s fraud desk will ask for, ready to send."
-        aside={<div className="flex gap-2"><Button size="sm" onClick={() => navigator.clipboard.writeText(data.packet.text).then(() => toast("Copied the recall packet"), () => toast("Your browser blocked the copy. Use Print instead.", "bad"))}><Copy size={14} />Copy</Button><Button size="sm" onClick={() => window.print()}><Printer size={14} />Print</Button></div>}>
+        aside={<div className="flex gap-2"><Button size="sm" onClick={() => copy(data.packet.text)}><Copy size={14} />Copy</Button><Button size="sm" onClick={() => window.print()}><Printer size={14} />Print</Button></div>}>
         <div data-print className="rounded-lg border border-line-strong p-5">
           <h3 className="text-base font-semibold">{data.packet.title}</h3>
           <dl className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-[180px_minmax(0,1fr)]">{data.packet.lines.map((l) => <div key={l.label} className="contents"><dt className="text-ink-2">{l.label}</dt><dd className="break-words max-sm:mb-1.5">{l.value}</dd></div>)}</dl>

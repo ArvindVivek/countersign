@@ -38,14 +38,14 @@ export function RulesView({ policies }: { policies: PolicyView[] }) {
         <section className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-risk px-4 py-3"><p className="min-w-0 flex-1 basis-60"><span className="font-semibold">All payments are frozen.</span> <span className="text-ink-2">Too many calls were refused, or money went missing.</span></p><Button busy={busy} onClick={() => act(unfreeze)}>Let payments run again</Button></section>
       )}
       {(["verifier", "swytchcode"] as const).map((layer) => { const mine = policies.filter((p) => p.layer === layer); return mine.length > 0 && (
-        <section key={layer} className="mt-7">
+        <section key={layer} className="@container mt-7">
           <h2 className="text-base font-semibold">{WHERE[layer].title}</h2><p className="text-ink-2">{WHERE[layer].note}</p>
           <ul className="mt-2 border-t border-line">
             {mine.map((p) => (
-              <li key={p.id} id={p.id} className="grid scroll-mt-4 gap-x-6 border-b border-line py-2.5 target:bg-accent-soft md:grid-cols-[230px_minmax(0,1fr)_112px]">
+              <li key={p.id} id={p.id} className="grid scroll-mt-4 grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-2.5 target:bg-accent-soft @min-[760px]:grid-cols-[230px_minmax(0,1fr)_112px]">
                 <h3 className="font-medium">{p.title}</h3>
-                <p className={cn("md:order-3 md:text-right", p.blockedCount ? "text-ink" : "text-ink-3")}>{p.blockedCount ? `Stopped ${plural(p.blockedCount, "call")}` : "Not needed yet"}</p>
-                <div className="min-w-0"><p className="text-ink-2">{p.plain}</p>
+                <p className={cn("text-right @min-[760px]:order-3", p.blockedCount ? "text-ink" : "text-ink-3")}>{p.blockedCount ? `Stopped ${plural(p.blockedCount, "call")}` : "Not needed yet"}</p>
+                <div className="min-w-0 max-w-[72ch] @max-[759px]:col-span-2"><p className="text-ink-2">{p.plain}</p>
                 <details className="mt-0.5"><summary className="w-fit text-xs text-ink-3 hover:text-ink max-md:flex max-md:min-h-10 max-md:items-center">Show the exact rule</summary><pre className="num mt-1 overflow-x-auto rounded-md bg-raised p-3">{p.rule}</pre></details></div>
               </li>
             ))}

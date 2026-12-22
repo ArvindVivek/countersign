@@ -6,20 +6,12 @@ import type { GateEventView, GateLayer } from "@/server/contracts";
 import { Empty, Mark } from "@/ui/kit/bits";
 import { PageHead } from "@/ui/kit/page";
 import { cn, money, plural, time } from "@/ui/lib/format";
+import { toolName } from "@/ui/lib/meta";
 
 export const LAYER: Record<GateLayer, string> = { swytchcode: "Swytchcode", verifier: "Our verifier", local_policy: "Practice gateway" };
 const DECISION = { allowed: { label: "Allowed", tone: "ok", icon: CircleCheck }, blocked: { label: "Blocked", tone: "bad", icon: OctagonMinus }, error: { label: "Failed safely", tone: "warn", icon: CircleAlert } } as const;
 const ALERT = { sent: "Alert sent", outbox: "Alert written, not mailed in practice mode", failed: "Alert could not be sent" };
 
-export function toolName(tool: string): string {
-  const t = tool.toLowerCase();
-  if (t.includes("ticket")) return "Ask for a payment ticket";
-  if (t.includes("mail") || t.includes("message")) return "Send an email";
-  if (t.includes("transfer") || t.includes("payout") || t.includes("execute") || t.includes("pay")) return "Send money";
-  if (t.includes("approv")) return "Approve a payment";
-  const w = tool.replace(/[._-]+/g, " ").trim();
-  return w[0].toUpperCase() + w.slice(1);
-}
 const amountIn = (a: Record<string, unknown>) => { const v = a.amountCents ?? a.amount_cents ?? a.amount; return typeof v === "number" && v > 0 ? money(v) : null; };
 
 export function BlockedView({ events }: { events: GateEventView[] }) {

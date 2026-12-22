@@ -31,7 +31,7 @@ export function PaymentList({ rows, showVendor = true, flush }: { rows: PaymentR
               {showVendor && <span className="truncate font-medium">{p.vendorName}</span>}
               <span className="num text-right">{money(p.amountCents)}</span>
               <Mark icon={s.icon} tone={s.tone}>{s.label}</Mark>
-              <span className="num text-ink-2 @max-[719px]:text-right">{p.accountLast4}</span>
+              <span className="text-ink-2 @max-[719px]:text-right"><span className="@min-[720px]:hidden">Account </span><span className="num">{p.accountLast4}</span></span>
               <span className="hidden text-ink-2 @min-[720px]:block">{p.sentAt ? day(p.sentAt) : "Not yet"}</span>
               <span className="num hidden text-right text-ink-3 @min-[720px]:block">{p.caseNumber}</span>
             </Link>

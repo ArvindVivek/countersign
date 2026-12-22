@@ -62,6 +62,17 @@ export const PARTY: Record<PartyKind, { label: string; icon: LucideIcon; text: s
 export const partyKind = (p: Party) => p.slice(0, p.indexOf(":")) as PartyKind;
 export const partyValue = (p: Party) => p.slice(p.indexOf(":") + 1);
 
+/** What a gateway tool does, in plain words. */
+export function toolName(tool: string): string {
+  const t = tool.toLowerCase();
+  if (t.includes("ticket")) return "Ask for a payment ticket";
+  if (t.includes("mail") || t.includes("message")) return "Send an email";
+  if (t.includes("transfer") || t.includes("payout") || t.includes("execute") || t.includes("pay")) return "Send money";
+  if (t.includes("approv")) return "Approve a payment";
+  const w = tool.replace(/[._-]+/g, " ").trim();
+  return w[0].toUpperCase() + w.slice(1);
+}
+
 export const EVIDENCE_ICON: Record<EvidenceKind, LucideIcon> = {
   email: Mail, attachment: Paperclip, portal_entry: Globe, phone_call: PhoneCall, purchase_order: ShoppingCart, receipt: PackageCheck,
   payment_history: History, contract: ScrollText, receipt_check: Banknote, listing: NotebookTabs,
