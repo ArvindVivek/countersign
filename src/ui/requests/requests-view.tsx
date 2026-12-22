@@ -1,19 +1,20 @@
 "use client";
-import { ArrowRight, Columns2, Filter, Inbox, Kanban, List, OctagonMinus, PhoneCall, ShieldAlert, UserRound } from "lucide-react";
+import { ArrowRight, Columns2, Filter, Inbox, Kanban, List, PhoneCall, ShieldAlert, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition, type ReactNode, useEffect } from "react";
 import type { RequestKind } from "@/core/types";
 import type { CaseRow } from "@/server/contracts";
-import { Avatar, Empty, Pill, Segmented, Stat, Tile } from "@/ui/kit/bits";
+import { Avatar, Empty, Pill, Segmented, Tile } from "@/ui/kit/bits";
 import { buttonClass } from "@/ui/kit/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Tip } from "@/ui/kit/overlay";
 import { CaseSkeleton, ListCard, PageHead, Wrap } from "@/ui/kit/page";
 import { SealMark } from "@/ui/kit/seal";
-import { age, cn, dollars, money } from "@/ui/lib/format";
+import { age, cn, money } from "@/ui/lib/format";
 import { GROUPS, KIND, groupOf, rowLook, type GroupId } from "@/ui/lib/meta";
 import { useWide } from "@/ui/lib/prefs";
-import { useNow, useShell } from "@/ui/shell/context";
+import { useNow } from "@/ui/shell/context";
+import { MoneyFlow } from "./money-flow";
 
 type View = "list" | "split" | "board";
 const VIEWS: { id: View; label: string; icon: typeof List }[] = [{ id: "list", label: "List", icon: List }, { id: "split", label: "List and details", icon: Columns2 }, { id: "board", label: "Board", icon: Kanban }];
@@ -81,32 +82,11 @@ export function RequestsView({ rows, pane, open }: { rows: CaseRow[]; pane: Reac
         </div>
       ) : (
         <Wrap className="gap-7">
-          {!only && !kind && !status && <Overview rows={rows} />}
+          {!only && !kind && !status && <MoneyFlow rows={rows} />}
           <NeedsYou rows={shown.filter((r) => groupOf(r) === "needs")} />
           {!only && <Groups rows={shown.filter((r) => groupOf(r) !== "needs")} />}
         </Wrap>
       )}
-    </div>
-  );
-}
-
-/** Three numbers, each drawn from the requests themselves. */
-function Overview({ rows }: { rows: CaseRow[] }) {
-  const { shell } = useShell();
-  const sum = (list: CaseRow[]) => list.reduce((n, r) => n + r.amountCents, 0);
-  // Only money we are really keeping back: not what is proven and waits for a person, and not what already left.
-  const waiting = rows.filter((r) => groupOf(r) !== "done" && r.ruling !== "proven" && r.status !== "recovering");
-  const cleared = rows.filter((r) => r.status === "done" && r.ruling === "proven" && r.amountCents > 0).reverse();
-  const top = Math.max(1, ...cleared.map((r) => r.amountCents));
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1.5fr_1fr]">
-      <Stat label="Held until proven" value={dollars(sum(waiting))}><span className="max-sm:hidden"><SealMark ruling="not_proven" size={38} /></span></Stat>
-      <Stat label="Proven and paid" value={dollars(sum(cleared))} className="max-lg:order-last max-lg:col-span-2">
-        <span role="img" aria-label={`${cleared.length} paid bills`} className="flex h-11 min-w-0 flex-1 items-end justify-end gap-[3px]">
-          {cleared.slice(-30).map((r) => <i key={r.id} className="w-[5px] shrink rounded-full bg-linear-to-t from-ok/25 to-ok" style={{ height: `${Math.max(14, (r.amountCents / top) * 100)}%` }} />)}
-        </span>
-      </Stat>
-      <Stat label="Calls blocked" value={shell.counts.blocked}><OctagonMinus size={34} className={cn("max-sm:hidden", shell.counts.blocked ? "text-bad" : "text-ink-3")} /></Stat>
     </div>
   );
 }
@@ -122,7 +102,7 @@ function NeedsYou({ rows }: { rows: CaseRow[] }) {
         {rows.map((r) => { const K = KIND[r.kind], R = rowLook(r), Next = r.status === "recovering" ? ShieldAlert : r.status === "needs_approval" ? UserRound : PhoneCall; return (
           <li key={r.id} className="min-w-0">
             <Link href={`/app/requests/${r.number}`} data-row="" className="card card-press group flex h-full min-h-[158px] flex-col p-4">
-              <span className="flex items-center gap-2.5"><Tile icon={K.icon} /><span className="min-w-0 flex-1 truncate text-ink-3">{K.label}</span><span className="text-xs text-ink-3">{age(r.updatedAt, now)}</span><Pill tone={R.tone}><SealMark ruling={r.ruling} tone={R.tone} size={13} />{R.label}</Pill></span>
+              <span className="flex items-center gap-2.5"><span className="md:max-lg:hidden"><Tile icon={K.icon} /></span><span className="min-w-0 flex-1 truncate text-ink-3">{K.label}</span><span className="text-xs text-ink-3 md:max-lg:hidden">{age(r.updatedAt, now)}</span><Pill tone={R.tone}><SealMark ruling={r.ruling} tone={R.tone} size={13} />{R.label}</Pill></span>
               <span className="mt-3 line-clamp-2 text-base font-medium text-pretty">{r.title}</span>
               <span className="mt-auto flex items-end justify-between gap-3 pt-3">
                 <span className="flex min-w-0 items-center gap-1.5 text-ink-2"><Next size={14} className="text-ink-3" /><span className="line-clamp-2">{r.nextStep.replace(/\.$/, "")}</span></span>
