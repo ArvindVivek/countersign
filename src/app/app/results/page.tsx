@@ -9,5 +9,5 @@ export const metadata: Metadata = { title: "Results", description: "How Counters
 export default async function Page() {
   await workspace();
   const data = await getBench();
-  return <><PageHead title="Results" note="How this did against made-up fraud, next to simpler setups." />{data ? <ResultsView data={data} /> : <NoResults />}</>;
+  return <><PageHead title="Results" />{data ? <ResultsView data={data} /> : <NoResults />}</>;
 }
