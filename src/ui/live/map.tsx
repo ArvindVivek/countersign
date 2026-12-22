@@ -30,29 +30,26 @@ const wayIn = (from: NodeId | null, to: NodeId) => WIRES.find((w) => w[0] === fr
 const IDLE: [number, number][] = [[0, 0], [1, 1.2], [2, 1.5], [3, 2.6], [4, 2.9], [6, 4], [8, 5.2], [10, 6.4]];
 
 /** The whole system in one picture. The part that works right now lights up, and a light runs along the wire that led there. */
-export function AgentMap({ active, before, step = 0, bad, idle, picked, onPick, className }: {
-  active: NodeId | null; before?: NodeId | null; step?: number; bad?: boolean; idle?: boolean; picked?: NodeId | null; onPick?: (id: NodeId) => void; className?: string;
+export function AgentMap({ active, before, step = 0, bad, idle, quiet, className }: {
+  active: NodeId | null; before?: NodeId | null; step?: number; bad?: boolean; idle?: boolean; /** One accent, no moving light: for the app. */ quiet?: boolean; className?: string;
 }) {
   const way = active && active !== before ? wayIn(before ?? null, active) : undefined;
   return (
-    <div role={onPick ? "group" : "img"} aria-label="How a request moves through the system" className={cn("relative h-[190px] w-full select-none sm:h-[250px]", className)}>
-      <Wires wires={WIRES.map((w) => ({ from: NODES[w[0]].at, to: NODES[w[1]].at, className: w === way ? NODES[w[1]].text : undefined }))} />
+    <div role="img" aria-label="How a request moves through the system" className={cn("relative h-[190px] w-full select-none sm:h-[250px]", className)}>
+      <Wires wires={WIRES.map((w) => ({ from: NODES[w[0]].at, to: NODES[w[1]].at, className: w === way ? (quiet ? "text-accent-ink" : NODES[w[1]].text) : undefined }))} />
       {idle && !active && IDLE.map(([w, delay]) => <Pulse key={w} from={NODES[WIRES[w][0]].at} to={NODES[WIRES[w][1]].at} className={cn(NODES[WIRES[w][1]].bg, NODES[WIRES[w][1]].text)} seconds={1.1} delay={delay} every={8} />)}
-      {way && <Pulse key={`${step}-${way[1]}`} from={NODES[way[0]].at} to={NODES[way[1]].at} className={cn(NODES[way[1]].bg, NODES[way[1]].text)} seconds={0.55} />}
+      {way && !quiet && <Pulse key={`${step}-${way[1]}`} from={NODES[way[0]].at} to={NODES[way[1]].at} className={cn(NODES[way[1]].bg, NODES[way[1]].text)} seconds={0.55} />}
       {(Object.keys(NODES) as NodeId[]).map((id) => {
-        const n = NODES[id], on = active === id, chosen = picked === id, Icon = n.icon;
+        const n = NODES[id], on = active === id, Icon = n.icon;
         const tile = (
-          <span className={cn("relative grid size-9 place-items-center rounded-xl border bg-raised transition-all duration-300 sm:size-13 sm:rounded-2xl", on || chosen ? "scale-115 border-current" : "border-line-strong", on && bad ? "text-bad" : n.text)}>
-            {on && <i className={cn("absolute inset-0 animate-ring rounded-[inherit] border-2 border-current")} />}
-            <i className={cn("absolute inset-0 rounded-[inherit] transition-opacity duration-300", bad && on ? "bg-bad" : n.bg, on ? "opacity-25" : n.ai ? "opacity-12" : "opacity-0")} />
+          <span className={cn("relative grid size-9 place-items-center rounded-xl border bg-raised transition-all duration-300 sm:size-13 sm:rounded-2xl", on ? cn("border-current", !quiet && "scale-115") : "border-line-strong", on && bad ? "text-bad" : quiet ? (on ? "text-accent-ink" : n.ai ? "text-ink" : "text-ink-2") : n.text)}>
+            {on && !quiet && <i className={cn("absolute inset-0 animate-ring rounded-[inherit] border-2 border-current")} />}
+            <i className={cn("absolute inset-0 rounded-[inherit] transition-opacity duration-300", bad && on ? "bg-bad" : quiet ? "bg-accent-ink" : n.bg, on ? "opacity-25" : n.ai && !quiet ? "opacity-12" : "opacity-0")} />
             {Icon ? <Icon className="relative size-4 sm:size-[22px]" /> : <span className="relative max-sm:scale-75"><SealMark ruling="proven" size={26} /></span>}
           </span>
         );
-        const name = <span className={cn("absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-full bg-canvas/85 px-1.5 text-xs whitespace-nowrap transition-colors", on || chosen ? "font-semibold text-ink" : "text-ink-3 max-sm:hidden")}>{n.label}</span>;
-        const place = "absolute -translate-1/2", style = { left: `${n.at[0]}%`, top: `${n.at[1]}%` };
-        return onPick && n.ai
-          ? <button key={id} type="button" aria-pressed={chosen} onClick={() => onPick(id)} className={cn(place, "rounded-2xl before:absolute before:-inset-2")} style={style}>{tile}{name}</button>
-          : <span key={id} className={place} style={style}>{tile}{name}</span>;
+        const name = <span className={cn("absolute top-full left-1/2 mt-1.5 -translate-x-1/2 rounded-full bg-surface/90 px-1.5 text-xs whitespace-nowrap transition-colors", on ? "font-semibold text-ink" : "text-ink-3 max-sm:hidden")}>{n.label}</span>;
+        return <span key={id} className="absolute -translate-1/2" style={{ left: `${n.at[0]}%`, top: `${n.at[1]}%` }}>{tile}{name}</span>;
       })}
     </div>
   );

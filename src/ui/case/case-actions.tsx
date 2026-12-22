@@ -9,15 +9,16 @@ import { Button, buttonClass } from "@/ui/kit/button";
 import { Dialog, Tip } from "@/ui/kit/overlay";
 import { money } from "@/ui/lib/format";
 import { onForm, useAct } from "@/ui/lib/use-act";
-import { useLive } from "@/ui/live/stage";
+import { useWork } from "@/ui/live/work";
 import { useShell } from "@/ui/shell/context";
 import { AddNumberDialog } from "./add-number";
 
 /** One obvious next step, and at most one quiet way out. */
 export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: () => void }) {
   const { shell } = useShell();
-  const [act, busy] = useAct();
-  const { run } = useLive();
+  const [act, acting] = useAct();
+  const { run, busy: working } = useWork();
+  const busy = acting || working;
   const [rejecting, setRejecting] = useState(false);
   const [adding, setAdding] = useState(false);
   const { row, card, payment } = data;
@@ -69,7 +70,7 @@ export function CaseActions({ data, onLogCall }: { data: CaseView; onLogCall: ()
 export const field = "w-full rounded-lg border border-line-strong bg-raised px-3 py-2 text-ink outline-none placeholder:text-ink-3 focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 max-md:text-[16px]";
 
 export function ReceiptButtons({ paymentId }: { paymentId: string }) {
-  const { run, show } = useLive(), busy = !!show;
+  const { run, busy } = useWork();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button look="primary" busy={busy} onClick={() => run("Did the money arrive?", () => receiptCheck({ paymentId, outcome: "arrived" }))}>Mark as arrived</Button>

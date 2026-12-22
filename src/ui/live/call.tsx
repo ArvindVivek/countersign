@@ -23,7 +23,9 @@ const Face = ({ name, talking, ringing, className }: { name: string; talking: bo
 /** A phone call with its words. Live, it rings and speaks line by line. Later, it is a transcript to read. */
 export function CallCard({ call, live = false, speed = 1 }: { call: LiveCall; live?: boolean; speed?: number }) {
   const lines = transcript(call);
-  const [shown, setShown] = useState(live ? 0 : lines.length + 1);
+  const [spoken, setShown] = useState(live ? 0 : lines.length + 1);
+  // A call that stops being the live one shows its whole transcript at once.
+  const shown = live ? spoken : lines.length + 1;
   useEffect(() => {
     if (shown > lines.length) return;
     const t = setTimeout(() => setShown((n) => n + 1), (shown === 0 ? RING : PER_LINE) / speed);

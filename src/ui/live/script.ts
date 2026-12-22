@@ -1,3 +1,4 @@
+import { noTicketId } from "@/ui/lib/meta";
 import type { LiveCall, LiveEvent } from "@/server/contracts";
 
 /** The parts of the system, as they stand on the map. */
@@ -74,4 +75,10 @@ export function weave(events: LiveEvent[], gate: LiveEvent[], attacks: { id: str
     out.push(e);
   }
   return [...out, ...left];
+}
+
+/** What happened, for a line that already shows who did it: "Luis Ferreira" + "Called Dana", not the name twice. */
+export function sayOf(e: LiveEvent): string {
+  const title = noTicketId(e.title), name = e.person?.name;
+  return name && title.startsWith(`${name} `) ? title[name.length + 1].toUpperCase() + title.slice(name.length + 2) : title;
 }

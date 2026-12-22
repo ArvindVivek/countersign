@@ -8,7 +8,7 @@ import { Button } from "@/ui/kit/button";
 import { Dialog } from "@/ui/kit/overlay";
 import { dayYear, phone } from "@/ui/lib/format";
 import { onForm } from "@/ui/lib/use-act";
-import { useLive } from "@/ui/live/stage";
+import { useWork } from "@/ui/live/work";
 import { useShell } from "@/ui/shell/context";
 import { field } from "./case-actions";
 
@@ -19,7 +19,7 @@ const OUTCOMES: { id: Outcome; label: string; icon: typeof Check; tone: string }
   { id: "no_answer", label: "No answer", icon: PhoneMissed, tone: "text-ink-3" },
 ];
 
-export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; open: boolean; onOpenChange: (v: boolean) => void }) {
+export function LogCallDialog({ data, open, onOpenChange, onDone }: { data: CaseView; open: boolean; onOpenChange: (v: boolean) => void; onDone?: () => void }) {
   const { shell } = useShell();
   const requester = data.claim.requesterId;
   const foundBy = (data.evidence.find((e) => e.kind === "listing" && e.contactId === data.callContact?.id)?.actorId) ?? data.timeline.find((e) => e.type === "number_added")?.actor;
@@ -28,7 +28,7 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
   const [caller, setCaller] = useState((able.find((p) => p.role === "payables") ?? able[0])?.id ?? "");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [checked, setChecked] = useState(false);
-  const { run } = useLive();
+  const { run } = useWork();
   const c = data.callContact;
   if (!c) return null;
   const bad = data.phoneInMessage && phone(data.phoneInMessage) !== phone(c.value) ? data.phoneInMessage : null;
@@ -42,7 +42,7 @@ export function LogCallDialog({ data, open, onOpenChange }: { data: CaseView; op
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={practice ? `Call ${name}` : "Log the call"} description={practice ? "This call is simulated. You decide what they say." : `Ask ${data.row.vendorName}: did you send this request?`}>
-      <form onSubmit={onForm((f) => { if (!outcome) return; const note = String(f.get("note") ?? ""); onOpenChange(false); run(practice ? `Calling ${name}` : "Saving the call", () => save(note)); })} className="grid grid-cols-1 gap-4">
+      <form onSubmit={onForm((f) => { if (!outcome) return; const note = String(f.get("note") ?? ""); onOpenChange(false); run(practice ? `Calling ${name}` : "Saving the call", () => save(note), onDone); })} className="grid grid-cols-1 gap-4">
         <div className="rounded-lg border-2 border-ok px-4 py-3">
           <p className="text-ink-2">Call this number</p>
           <a href={`tel:${c.value}`} className="text-2xl font-semibold tracking-tight tabular-nums hover:underline">{phone(c.value)}</a>

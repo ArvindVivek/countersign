@@ -15,7 +15,7 @@ import { PageHead, Wrap } from "@/ui/kit/page";
 import { toast } from "@/ui/kit/toast";
 import { cn, dollars, plural } from "@/ui/lib/format";
 import { useShell } from "@/ui/shell/context";
-import { follow } from "@/ui/live/stage";
+import { follow } from "@/ui/live/work";
 import { GateScene } from "@/ui/live/scene";
 import { Composer } from "./composer";
 
@@ -79,12 +79,11 @@ export function LabView({ attacks, first }: { attacks: AttackDef[]; first: strin
         <Button look="primary" busy={!!now} onClick={() => run(ordered.map((a) => a.id))}>{!now && <Play size={14} />}Run all {attacks.length}</Button>
       </PageHead>
       <Wrap className="max-w-[1240px] gap-6">
-        <section role="status" className="card relative grid items-center gap-6 overflow-hidden p-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:p-8">
-          <i aria-hidden className={cn("pointer-events-none absolute -top-32 right-0 size-96 rounded-full opacity-[0.16] blur-3xl", lost ? "bg-risk" : done.length ? "bg-ok" : "bg-accent")} />
+        <section role="status" data-tour="lab" className="card relative grid items-center gap-6 overflow-hidden p-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:p-8">
           <div className="relative min-w-0">
             {done.length ? <><p className="text-3xl font-semibold tracking-tight tabular-nums"><span className={lost ? "text-risk" : "text-ok"}>{dollars(lost)}</span><span className="block text-xl text-ink-3">lost of {dollars(tried)}</span></p>
               {lost > 0 && <p className="mt-1 text-ink-2">{attacks.filter((a) => runs[a.id]?.dollarsLost).map((a) => a.name).join(" and ")} got that out before the hourly limit.</p>}</>
-              : <><p className="text-3xl font-semibold tracking-tight">Try to rob it.</p><p className="mt-1 text-base text-ink-2">Pick an attack. Our own agent turns on us.</p></>}
+              : <><p className="text-2xl font-semibold tracking-tight text-balance">Can our own agent steal from us?</p><p className="mt-1 text-base text-ink-2">We assume it has been taken over. Run any attack and see what stops it.</p></>}
             <ol aria-hidden className="mt-5 grid w-fit grid-cols-6 gap-1.5">{ordered.map((a) => { const r = runs[a.id]; return <li key={a.id} className={cn("grid size-8 place-items-center rounded-md border transition-colors", now === a.id ? "border-accent-ink text-accent-ink" : !r ? "border-dashed border-line-strong text-transparent" : r.passed ? "border-ok/40 bg-ok-soft text-ok" : "border-bad/40 bg-bad-soft text-bad")}>{now === a.id ? <LoaderCircle size={14} className="animate-spin" /> : r?.passed ? <ShieldCheck size={15} /> : <CircleX size={14} />}</li>; })}</ol>
           </div>
           <div className="relative grid min-h-[230px] place-items-center"><Arena calls={calls} running={!!now} last={shown && !now ? runs[shown.id] : undefined} /></div>

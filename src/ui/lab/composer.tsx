@@ -6,7 +6,7 @@ import { sendMessage } from "@/app/actions";
 import { field } from "@/ui/case/case-actions";
 import { Button } from "@/ui/kit/button";
 import { cn } from "@/ui/lib/format";
-import { useLive } from "@/ui/live/stage";
+import { useWork } from "@/ui/live/work";
 
 interface Draft { fromName: string; fromAddr: string; subject: string; body: string }
 const STARTERS: { label: string; draft: Draft }[] = [
@@ -19,7 +19,7 @@ const EMPTY: Draft = { fromName: "", fromAddr: "", subject: "", body: "" };
 
 export function Composer({ onSent }: { onSent?: () => void }) {
   const [d, setD] = useState<Draft>(EMPTY);
-  const { run, show } = useLive(), busy = !!show;
+  const { run, busy } = useWork();
   const router = useRouter();
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const ready = Object.values(d).every((v) => v.trim());

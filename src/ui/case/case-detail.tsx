@@ -1,19 +1,18 @@
 "use client";
-import { Maximize2, PhoneOff, Play, TriangleAlert } from "lucide-react";
+import { Maximize2, PhoneOff, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Tabs } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { traceChain } from "@/core/chain";
 import type { CaseView, LiveCall } from "@/server/contracts";
 import { ContactChain } from "@/ui/chain/contact-chain";
 import { Avatar, Mark, Section, Tile } from "@/ui/kit/bits";
-import { Button } from "@/ui/kit/button";
 import { Tip } from "@/ui/kit/overlay";
 import { cn, fullTime, money, phone, time } from "@/ui/lib/format";
 import { KIND, STATUS } from "@/ui/lib/meta";
 import { CallCard } from "@/ui/live/call";
-import { useLive } from "@/ui/live/stage";
 import { ProofBench, RulingCard, useWhatIf } from "@/ui/proof/proof-bench";
 import { useShell, type ShellData } from "@/ui/shell/context";
 import { ApprovalCard } from "./approval-card";
@@ -27,14 +26,17 @@ type TabId = "proof" | "calls" | "email" | "card" | "contacts" | "activity";
 export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
   const { shell } = useShell();
   const [calling, setCalling] = useState(false);
-  const [picked, pick] = useState<TabId | null>(null);
+  const query = useSearchParams(), asked = query.get("tab") as TabId | null;
+  // The tab lives in the address, so a link to one always opens it, even after another was picked by hand.
+  const picked = asked;
+  const pick = (tab: TabId) => { const q = new URLSearchParams(query); q.set("tab", tab); q.delete("play"); window.history.replaceState(null, "", `?${q}`); };
+  const [replay, setReplay] = useState(0);
   const what = useWhatIf(data);
   const { row } = data;
   useEffect(() => {
     // Actions hand back ids; people should see and share the short number.
     if (!pane && /^\/app\/requests\/[^/]*\D/.test(location.pathname)) window.history.replaceState(null, "", `/app/requests/${row.number}`);
   }, [pane, row.number]);
-  const { replay } = useLive();
   const calls = callsOf(data, shell);
   const canCall = !!data.callContact && !["paid", "done", "rejected", "recovering"].includes(row.status);
   const owned = data.contacts.filter((c) => data.claim.factKey.startsWith(c.ownerId));
@@ -60,14 +62,13 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1">
-              {data.timeline.length > 2 && <Button look="quiet" onClick={() => replay(row.title, row.number)}><Play size={14} />Watch it again</Button>}
               <CaseActions data={data} onLogCall={() => setCalling(true)} />
               {pane && <Tip text="Open the full page" keys={["↵"]}><Link href={`/app/requests/${row.number}`} aria-label="Open the full page" className="grid size-9 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink"><Maximize2 size={14} /></Link></Tip>}
             </div>
           </header>
           {data.duplicateOf
             ? <p className="card px-5 py-4 text-base">We already paid this bill in <Link href={`/app/requests/${data.duplicateOf}`} className="text-accent-ink hover:underline">request {data.duplicateOf}</Link>, so there is nothing to prove or pay here.</p>
-            : <RulingCard data={data} what={what} />}
+            : <div data-tour="ruling"><RulingCard data={data} what={what} /></div>}
           <Tabs.Root value={tab} onValueChange={(v) => pick(v as TabId)} className="mt-6">
             <Tabs.List aria-label="Request details" className="quiet-scroll mb-5 flex gap-1 overflow-x-auto border-b border-line">
               {open.map((t) => (
@@ -76,10 +77,10 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
                 </Tabs.Trigger>
               ))}
             </Tabs.List>
-            <Tabs.Content value="proof"><ProofBench data={data} what={what} onLogCall={canCall ? () => setCalling(true) : undefined} /></Tabs.Content>
+            <Tabs.Content value="proof" data-tour="proof"><ProofBench data={data} what={what} onLogCall={canCall ? () => setCalling(true) : undefined} /></Tabs.Content>
             {data.card && <Tabs.Content value="card"><ApprovalCard card={data.card} row={row} /></Tabs.Content>}
             {data.message && <Tabs.Content value="email"><MessageView message={data.message} /></Tabs.Content>}
-            {calls.length > 0 && <Tabs.Content value="calls" className="grid gap-4 @min-[760px]:grid-cols-2">{calls.map((c, i) => <div key={i} className="card grid place-items-center p-5 md:p-6"><CallCard call={c} /></div>)}</Tabs.Content>}
+            {calls.length > 0 && <Tabs.Content value="calls" data-tour="calls" className="grid gap-4 @min-[760px]:grid-cols-2">{calls.map((c, i) => <div key={`${i}-${i === calls.length - 1 ? replay : 0}`} className="card grid content-start justify-items-center p-5 md:p-6"><CallCard call={c} live={i === calls.length - 1 && (replay > 0 || query.get("play") === "1")} /></div>)}</Tabs.Content>}
             <Tabs.Content value="contacts"><Section title={`How we know ${row.vendorName}`} note="A new contact counts only if an older one confirmed it."><ContactChain contacts={owned} callId={data.callContact?.id} /></Section></Tabs.Content>
             <Tabs.Content value="activity" className="grid gap-4">
               {data.gate.length > 0 && <Section title="Payment gateway"><GateList data={data} /></Section>}
@@ -89,7 +90,7 @@ export function CaseDetail({ data, pane }: { data: CaseView; pane?: boolean }) {
         </article>
         <aside className={cn("min-w-0", !pane && "@min-[980px]:sticky @min-[980px]:top-6 @min-[980px]:self-start")}><Facts data={data} wide={pane} /></aside>
       </div>
-      <LogCallDialog key={`${row.id}-${calling}`} data={data} open={calling} onOpenChange={setCalling} />
+      <LogCallDialog key={`${row.id}-${calling}`} data={data} open={calling} onOpenChange={setCalling} onDone={shell.workspace.mode === "demo" ? () => { pick("calls"); setReplay((n) => n + 1); } : undefined} />
     </div>
   );
 }
