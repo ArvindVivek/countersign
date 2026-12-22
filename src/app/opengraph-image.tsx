@@ -2,44 +2,28 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "Countersign. Before money moves, ask who could have faked the proof. Three lanes: a mailbox, an employee, and a phone number still waiting for a call.";
+export const alt = "Countersign. Know who could have faked it, before you pay. A glass seal cut in two halves, one blue and one green, that fit together.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const font = (file: string) => readFile(join(process.cwd(), "node_modules/geist/dist/fonts/geist-sans", file));
+const read = (...file: string[]) => readFile(join(process.cwd(), ...file));
+const font = (file: string) => read("node_modules/geist/dist/fonts/geist-sans", file);
 
-/* The light theme from globals.css. An image cannot read CSS variables, so the values are repeated here. */
-const C = { canvas: "#f3f4f6", surface: "#ffffff", raised: "#f8f9fa", line: "#c6ccd4", ink: "#191c21", ink2: "#474e59", ink3: "#626a76", accent: "#234c94", mailbox: "#3b62ab", employee: "#a4466a", phone: "#007d6a" };
-
-const LANES = [
-  { color: C.mailbox, name: "Kyle’s mailbox", sub: "Sent the request", items: ["Email with a new bank account", "Attached invoice"] },
-  { color: C.employee, name: "Our employee", sub: "Checked the records", items: ["Never paid this account before"] },
-  { color: C.phone, name: "The number we trust", sub: "From the signed contract", items: [] },
-];
-
+/* The dark theme from globals.css. An image cannot read CSS variables, so the values are repeated here. */
 export default async function Image() {
-  const [regular, semibold] = await Promise.all([font("Geist-Regular.ttf"), font("Geist-SemiBold.ttf")]);
+  const [regular, semibold, seal] = await Promise.all([font("Geist-Regular.ttf"), font("Geist-SemiBold.ttf"), read("src/ui/site/seal.png")]);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.canvas, color: C.ink, fontFamily: "Geist", padding: "56px 64px 0" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <svg width="48" height="48" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill={C.accent} /><path d="M6.5 17l4.5 5L20 10.5M15.5 20.5l1.5 1.5 9-11.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <div style={{ fontSize: 34, fontWeight: 600 }}>Countersign</div>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", background: "linear-gradient(120deg, #07080a 40%, #10172a)", color: "#f1f3f6", fontFamily: "Geist", paddingLeft: 72 }}>
+        <div style={{ display: "flex", flexDirection: "column", width: 600 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 32, fontWeight: 600 }}>
+            <svg width="44" height="44" viewBox="0 0 32 32" fill="none" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14.4 3.6a12.5 12.5 0 0 0 0 24.8" stroke="#8fb0ff" /><path d="M17.6 28.4a12.5 12.5 0 0 0 0-24.8" stroke="#54cfb0" /><path d="M10.8 16.4l3.7 3.8 6.8-7.6" stroke="#f1f3f6" /></svg>
+            Countersign
+          </div>
+          <div style={{ marginTop: 36, fontSize: 72, lineHeight: 1.04, fontWeight: 600, letterSpacing: "-0.04em" }}>Know who could have faked it, before you pay.</div>
         </div>
-        <div style={{ marginTop: 30, fontSize: 62, lineHeight: 1.08, fontWeight: 600, letterSpacing: "-0.03em", maxWidth: 1000 }}>Before money moves, ask who could have faked the proof.</div>
-        <div style={{ display: "flex", flex: 1, marginTop: 44, border: `1px solid ${C.line}`, borderBottomWidth: 0, background: C.raised }}>
-          {LANES.map((l, i) => (
-            <div key={l.name} style={{ display: "flex", flexDirection: "column", flex: 1, borderLeft: i ? `1px solid ${C.line}` : "none" }}>
-              <div style={{ height: 6, background: l.color }} />
-              <div style={{ display: "flex", flexDirection: "column", padding: "18px 20px" }}>
-                <div style={{ fontSize: 25, fontWeight: 600 }}>{l.name}</div>
-                <div style={{ fontSize: 20, color: C.ink3, marginTop: 2 }}>{l.sub}</div>
-                {l.items.map((t) => <div key={t} style={{ display: "flex", marginTop: 14, padding: "11px 14px", fontSize: 20, color: C.ink2, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 7 }}>{t}</div>)}
-                {!l.items.length && <div style={{ display: "flex", marginTop: 14, padding: "20px 14px", fontSize: 21, fontWeight: 600, border: `3px dashed ${C.ink3}`, borderRadius: 7, background: C.surface }}>Still missing: one call</div>}
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* eslint-disable-next-line jsx-a11y/alt-text */}
+        <img src={`data:image/png;base64,${seal.toString("base64")}`} width={600} height={600} style={{ position: "absolute", right: -40, top: 15 }} />
       </div>
     ),
     { ...size, fonts: [{ name: "Geist", data: regular, weight: 400, style: "normal" }, { name: "Geist", data: semibold, weight: 600, style: "normal" }] },
