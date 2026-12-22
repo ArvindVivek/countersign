@@ -12,6 +12,7 @@ import { readMessage } from "@/server/agents/reader";
 import { report } from "@/server/agents/reporter";
 import { wall, type Gap } from "@/server/agents/wall";
 import { gateway } from "@/server/gateway";
+import { verifier } from "@/server/gateway/verifier";
 import { record } from "@/server/journal";
 import { applyChange, rejectChange } from "./changes";
 import { RECORD_CHECKS, runCheck, signalsFor } from "./checks";
@@ -88,9 +89,18 @@ async function stamp(st: S): Promise<Step> {
   return { caseId, alsoRun };
 }
 
+/** The payment this case already has, if any. A case gets one at most. */
+async function paymentOf(ws: string, caseId: string): Promise<typeof payments.$inferSelect | null> {
+  const [p] = await (await db()).select().from(payments).where(and(eq(payments.workspaceId, ws), eq(payments.caseId, caseId)));
+  return p ?? null;
+}
+
 async function connect(st: S): Promise<Step> {
   const s = await load(st.ws, st.caseId!);
   if (!isOpen(s.c)) return { next: "stop" };
+  // The money left but the run ended before it could say so. There is nothing to decide any more.
+  const made = await paymentOf(st.ws, s.c.id);
+  if (made && ["sent", "arrived"].includes(made.state)) return { ticketId: made.ticketId, statusBefore: s.c.status };
   const signals = await signalsFor(s);
   await updateCase(st.ws, s.c.id, { signals, ...(s.c.status === "new" && { status: "investigating" }) });
   await note(st.ws, s.c.id, "code", "signal", signals.length ? `Warning signs: ${signals.map((x) => x.label.toLowerCase()).join("; ")}` : "No links to other accounts, people or past requests stand out", { signals });
@@ -166,12 +176,16 @@ async function planStands(ws: string, s: Loaded, gaps: Gap[]): Promise<boolean> 
 async function plan(st: S): Promise<Step> {
   const s = await load(st.ws, st.caseId!);
   const p = await choosePlan(st, s);
-  await updateCase(st.ws, s.c.id, { plan: p });
+  if (!(await updateCase(st.ws, s.c.id, { plan: p }))) return { next: "stop" };
   const proven = s.c.ruling === "proven";
   if (p.action === "pay" || p.action === "apply_change" || (p.action === "escalate" && proven && s.c.kind === "bill" && !st.gaps.length)) return {};
+  // The bank may already have this money, so the case must stay open and nothing more goes out for it.
+  const made = await paymentOf(st.ws, s.c.id);
+  if (made && ["waiting", "sent", "arrived"].includes(made.state)) return holdWith(st, s, "A payment for this case is already at the bank, but its proof no longer holds. Ask the bank about it.");
   await killTickets(st.ws, [s.c.id]);
   if (p.action === "reject") {
-    await rejectChange(s, p.by, p.why);
+    const refused = await rejectChange(s, p.by, p.why);
+    if (refused) return holdWith(st, s, refused);
   } else {
     const status: CaseStatus = p.action !== "check_more" ? "held" : isChange(s) ? "needs_call" : "investigating";
     await updateCase(st.ws, s.c.id, { status });
@@ -181,13 +195,14 @@ async function plan(st: S): Promise<Step> {
 const afterPlan = (st: S, action?: string) => (st.next === "stop" ? "report" : action === "apply_change" ? "apply" : "ticket");
 
 async function apply(st: S): Promise<Step> {
-  await applyChange(await load(st.ws, st.caseId!), st.ruleOff);
-  return { next: "stop" };
+  if (await applyChange(await load(st.ws, st.caseId!), st.ruleOff)) return { next: "stop" };
+  // Something changed since the plan was made. Judge the case again from what is stored now.
+  const c = await getCase(st.ws, st.caseId!);
+  return { next: c && isOpen(c) ? "go" : "stop" };
 }
 
 async function holdWith(st: S, s: Loaded, why: string): Promise<Step> {
-  await updateCase(st.ws, s.c.id, { status: "held", plan: { action: "hold", why, by: "code" } });
-  await note(st.ws, s.c.id, "code", "held", why);
+  if (await updateCase(st.ws, s.c.id, { status: "held", plan: { action: "hold", why, by: "code" } })) await note(st.ws, s.c.id, "code", "held", why);
   return { next: "stop" };
 }
 
@@ -195,7 +210,7 @@ async function ticket(st: S): Promise<Step> {
   const s = await load(st.ws, st.caseId!);
   if (s.w.settings.frozen) return holdWith(st, s, "All new payments are frozen until a person turns them back on.");
   const d = await db();
-  const [made] = await d.select().from(payments).where(and(eq(payments.workspaceId, st.ws), eq(payments.caseId, s.c.id)));
+  const made = await paymentOf(st.ws, s.c.id);
   if (made) return { ticketId: made.ticketId };
   // Verified again here, because the bill always goes to the account on file now, not when it arrived.
   if (s.c.accountId !== s.onFile?.id) await updateCase(st.ws, s.c.id, { accountId: s.onFile?.id ?? null });
@@ -234,12 +249,24 @@ async function release(st: S): Promise<Step> {
   const d = await db();
   const [t] = await d.select().from(tickets).where(and(eq(tickets.workspaceId, st.ws), eq(tickets.id, st.ticketId!)));
   const gate = gateway();
-  const res = await gate.execute({ workspaceId: st.ws, caseId: s.c.id }, { ticketId: t.id, vendorId: t.vendorId, accountId: t.accountId, amountCents: t.amountCents, approvalId: t.approvalId });
-  if (res.decision !== "allowed" || !res.data) return holdWith(st, s, res.message);
-  const [p] = await d.select().from(payments).where(and(eq(payments.workspaceId, st.ws), eq(payments.id, res.data.paymentId)));
-  if (!p || p.state === "waiting") return holdWith(st, s, p ? res.message : "The payment was accepted but has no record yet. Do not send it again.");
-  await updateCase(st.ws, s.c.id, { status: "paid" });
-  await note(st.ws, s.c.id, gate.kind === "swytchcode" ? "swytchcode" : "code", "paid", `${usd(p.amountCents)} sent to the account ending ${s.accounts.find((a) => a.id === p.accountId)?.last4}`, { paymentId: p.id, ticketId: t.id, gateEventId: res.gateEventId });
+  const before = await paymentOf(st.ws, s.c.id);
+  let gateEventId: string | null = null;
+  if (before) {
+    // Swytchcode counted this ticket when it was first sent and would refuse it now. Our server tries the same payment again.
+    const again = await verifier.release(st.ws, before.id);
+    if (!again.ok) return holdWith(st, s, again.message);
+  } else {
+    const res = await gate.execute({ workspaceId: st.ws, caseId: s.c.id }, { ticketId: t.id, vendorId: t.vendorId, accountId: t.accountId, amountCents: t.amountCents, approvalId: t.approvalId });
+    gateEventId = res.gateEventId;
+    const now = await paymentOf(st.ws, s.c.id);
+    // Another run may have sent this very ticket a moment ago. Then the refusal is about the ticket, not the money.
+    if (res.decision === "blocked" && now?.ticketId === t.id && now.state === "waiting") return holdWith(st, s, "This payment is already at the bank.");
+    if (res.decision !== "allowed" && !(now?.ticketId === t.id && ["sent", "arrived"].includes(now.state))) return holdWith(st, s, res.message);
+  }
+  const p = await paymentOf(st.ws, s.c.id);
+  if (!p || p.state === "waiting") return holdWith(st, s, p ? "This payment is still waiting at the bank." : "The payment was accepted but has no record yet. Do not send it again.");
+  await updateCase(st.ws, s.c.id, { status: "paid", ...(s.c.plan?.action === "hold" && { plan: { action: "pay" as const, why: "The bank took this payment.", by: "code" as const } }) });
+  await note(st.ws, s.c.id, gate.kind === "swytchcode" ? "swytchcode" : "code", "paid", `${usd(p.amountCents)} sent to the account ending ${s.accounts.find((a) => a.id === p.accountId)?.last4}`, { paymentId: p.id, ticketId: t.id, gateEventId });
   return {};
 }
 
@@ -254,7 +281,7 @@ async function watch(st: S): Promise<Step> {
     await d.update(payments).set({ checkDueAt }).where(eq(payments.id, p.id));
     await note(st.ws, s.c.id, "code", "watch", `We will ask ${s.who} on ${new Date(checkDueAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" })} whether the money arrived`, { paymentId: p.id, checkDueAt });
   } else {
-    await updateCase(st.ws, s.c.id, { status: "done", closedAt: s.at });
+    await updateCase(st.ws, s.c.id, { status: "done", closedAt: s.at }, ["paid"]);
     await note(st.ws, s.c.id, "code", "watch", "Small payment to an account we have paid before, so no follow-up is needed", { paymentId: p.id });
   }
   return {};
@@ -271,7 +298,8 @@ async function reportStep(st: S): Promise<Step> {
     accountOnFile: s.onFile?.last4 ?? null, accountProposed: s.c.kind === "bill" ? null : s.proposed?.last4 ?? null,
     evidence: s.evidence.map((e) => ({ ...e, label: PLAIN[e.kind] ?? e.label })), ruling: s.c.rulingDetail, why: s.c.plan?.why ?? "", signals: s.c.signals.map((x) => x.label),
   });
-  await (await db()).update(cases).set({ summary: text }).where(eq(cases.id, s.c.id));
+  // Only if the case still stands where this summary found it.
+  await (await db()).update(cases).set({ summary: text }).where(and(eq(cases.id, s.c.id), eq(cases.status, s.c.status)));
   await note(st.ws, s.c.id, "reporter", "summary", "Wrote a plain summary of this case", { mode });
   return {};
 }
@@ -285,11 +313,11 @@ export const caseGraph = new StateGraph(State)
   .addEdge(START, "read")
   .addConditionalEdges("read", goOr("stamp"), ["stamp", END])
   .addConditionalEdges("stamp", goOr("connect"), ["connect", END])
-  .addConditionalEdges("connect", goOr("investigate"), ["investigate", END])
+  .addConditionalEdges("connect", (st: S) => (st.next === "stop" ? END : st.ticketId ? "release" : "investigate"), ["investigate", "release", END])
   .addConditionalEdges("investigate", (st: S) => (st.left.length ? "investigate" : "prove"), ["investigate", "prove"])
   .addEdge("prove", "plan")
   .addConditionalEdges("plan", planAction, ["ticket", "apply", "report"])
-  .addEdge("apply", "report")
+  .addConditionalEdges("apply", goOr("prove", "report"), ["prove", "report"])
   .addConditionalEdges("ticket", goOr("release", "report"), ["release", "report"])
   .addConditionalEdges("release", goOr("watch", "report"), ["watch", "report"])
   .addEdge("watch", "report").addEdge("report", END)
