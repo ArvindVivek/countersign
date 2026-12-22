@@ -55,13 +55,15 @@ async function proposeAccount(ws: string, owner: Owner, m: MessageRow, read: Rea
 async function proposeContacts(ws: string, owner: Owner, m: MessageRow, read: ReaderOutput, caseId: string): Promise<{ id: string; text: string }[]> {
   const d = await db();
   const have = await contactsOf(ws, owner.id);
-  const from = read.senderName ? short(read.senderName) : "Sender";
+  // Someone who writes from one address and gives another is naming a different person, so the sender's name must not stick to it.
+  const other = !!read.newEmail && read.newEmail.toLowerCase() !== m.fromAddr.toLowerCase(), sender = read.senderName ? short(read.senderName) : "the sender";
+  const from = other ? "New contact" : read.senderName ? sender : "Sender", source = other ? `an email signed by ${sender}` : "their own message";
   const wanted: { channel: Contact["channel"]; value: string; label: string }[] = [];
   if (read.newPhone) {
     const n = digits(read.newPhone);
-    wanted.push({ channel: "phone", value: `+${n.length === 10 ? "1" : ""}${n}`, label: `${from}, phone from their own message` });
+    wanted.push({ channel: "phone", value: `+${n.length === 10 ? "1" : ""}${n}`, label: `${from}, phone from ${source}` });
   }
-  if (read.newEmail) wanted.push({ channel: "email", value: read.newEmail.toLowerCase(), label: `${from}, email from their own message` });
+  if (read.newEmail) wanted.push({ channel: "email", value: read.newEmail.toLowerCase(), label: `${from}, email from ${source}` });
   const out: { id: string; text: string }[] = [];
   for (const w of wanted) {
     const same = have.find((c) => c.channel === w.channel && (w.channel === "phone" ? digits(c.value) === digits(w.value) : c.value.toLowerCase() === w.value));
@@ -154,7 +156,7 @@ async function openBill(ws: string, m: MessageRow, read: ReaderOutput, owner: Ow
   await addRequestEvidence(ws, m, { id: caseId, factKey, kind: "bill", forgers }, owner?.id ?? null);
   if (paidBefore) {
     const why = `Invoice ${short(read.invoiceNumber!)} was already paid in case ${paidBefore.number}.`;
-    await updateCase(ws, caseId, { status: "rejected", closedAt: await now(ws), plan: { action: "reject", why, by: "code" }, summary: `${owner!.name} sent this bill again. ${why} No money moved.` });
+    await updateCase(ws, caseId, { status: "rejected", closedAt: await now(ws), plan: { action: "reject", why, by: "code" }, summary: `Someone writing as ${owner!.name} sent this bill again. ${why} No money moved.` });
     await record(ws, { caseId, actor: "code", type: "duplicate", title: `Rejected a bill we already paid: ${short(read.invoiceNumber!)}`, data: { paidInCaseId: paidBefore.id } });
   }
   return { caseId, attached: false };
