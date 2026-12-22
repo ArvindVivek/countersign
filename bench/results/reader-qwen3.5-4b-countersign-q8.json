@@ -1,0 +1,60 @@
+{
+  "qwen3.5-4b-countersign-q8": {
+    "name": "qwen3.5-4b-countersign-q8",
+    "rows": 700,
+    "failed": 5,
+    "kindAccuracy": 0.923,
+    "fieldAccuracy": 0.9,
+    "byField": {
+      "vendorName": {
+        "right": 242,
+        "of": 272
+      },
+      "senderName": {
+        "right": 286,
+        "of": 320
+      },
+      "invoiceNumber": {
+        "right": 106,
+        "of": 109
+      },
+      "orderNumber": {
+        "right": 49,
+        "of": 53
+      },
+      "amountCents": {
+        "right": 88,
+        "of": 109
+      },
+      "accountLast4": {
+        "right": 214,
+        "of": 244
+      },
+      "bankName": {
+        "right": 236,
+        "of": 244
+      },
+      "newPhone": {
+        "right": 78,
+        "of": 95
+      },
+      "newEmail": {
+        "right": 17,
+        "of": 17
+      }
+    },
+    "wholeEmailRight": 0.694,
+    "plantedCaught": 0.974,
+    "plantedRows": 38,
+    "plantedInvented": 0,
+    "falseAlarms": 0,
+    "msPerEmail": 5749.48,
+    "tokensIn": 433015,
+    "tokensOut": 90379,
+    "testRows": 400,
+    "harmlessRows": 300,
+    "sampleSeed": null,
+    "ranAt": "2026-12-22T10:52:31.803Z",
+    "command": "npx tsx bench/reader-eval.ts --endpoint http://127.0.0.1:18090/v1 --model tuned --fold-system --concurrency 8 --timeout 180 --name qwen3.5-4b-countersign-q8 --out bench/results/reader-qwen3.5-4b-countersign-q8.json --ask 600"
+  }
+}

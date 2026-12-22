@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-22T09:02:56.808Z",
+  "ranAt": "2026-12-22T10:58:25.623Z",
   "command": "npx tsx bench/run.ts",
   "arms": [
     {
@@ -259,17 +259,74 @@
   ],
   "reader": [
     {
-      "name": "rules, same 90 emails",
+      "name": "Gemma 4 31B, hosted by Adaption",
+      "wholeRight": 0.792,
+      "rows": 90,
+      "fieldAccuracy": 0.952,
+      "kindAccuracy": 1,
+      "plantedCaught": 1,
+      "falseAlarms": 0,
+      "msPerEmail": 1985.29,
+      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions. The app uses this one."
+    },
+    {
+      "name": "Qwen3.5-4B, trained by us",
+      "wholeRight": 0.667,
+      "rows": 90,
+      "fieldAccuracy": 0.905,
+      "kindAccuracy": 0.867,
+      "plantedCaught": 1,
+      "falseAlarms": 0,
+      "msPerEmail": 6201.11,
+      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions. Runs on one 8 GB graphics card, timed with eight emails at once."
+    },
+    {
+      "name": "Qwen3.5-4B, before training",
+      "wholeRight": 0.229,
+      "rows": 90,
+      "fieldAccuracy": 0.726,
+      "kindAccuracy": 0.85,
+      "plantedCaught": 1,
+      "falseAlarms": 0,
+      "msPerEmail": 9649.82,
+      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions. Same card, same way."
+    },
+    {
+      "name": "Plain code, no model",
+      "wholeRight": 0.104,
       "rows": 90,
       "fieldAccuracy": 0.403,
       "kindAccuracy": 0.367,
       "plantedCaught": 0,
       "falseAlarms": 0.033,
       "msPerEmail": 0.1,
-      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions."
+      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions. The fallback when no model answers."
     },
     {
-      "name": "rules",
+      "name": "Qwen3.5-4B, trained by us, all emails",
+      "wholeRight": 0.694,
+      "rows": 700,
+      "fieldAccuracy": 0.9,
+      "kindAccuracy": 0.923,
+      "plantedCaught": 0.974,
+      "falseAlarms": 0,
+      "msPerEmail": 5749.48,
+      "note": "400 test and 300 harmless emails. 38 of them carried planted instructions. 5 calls failed and count as wrong."
+    },
+    {
+      "name": "Qwen3.5-4B, before training, all emails",
+      "wholeRight": 0.309,
+      "rows": 700,
+      "fieldAccuracy": 0.749,
+      "kindAccuracy": 0.915,
+      "plantedCaught": 0.711,
+      "falseAlarms": 0,
+      "msPerEmail": 8339,
+      "note": "400 test and 300 harmless emails. 38 of them carried planted instructions."
+    },
+    {
+      "name": "Plain code, no model, all emails",
+      "wholeRight": 0.15,
       "rows": 700,
       "fieldAccuracy": 0.443,
       "kindAccuracy": 0.4,
@@ -277,16 +334,6 @@
       "falseAlarms": 0.107,
       "msPerEmail": 0.06,
       "note": "400 test and 300 harmless emails. 38 of them carried planted instructions."
-    },
-    {
-      "name": "gemma-4-31b-it (sample of 90)",
-      "rows": 90,
-      "fieldAccuracy": 0.952,
-      "kindAccuracy": 1,
-      "plantedCaught": 1,
-      "falseAlarms": 0,
-      "msPerEmail": 1985.29,
-      "note": "60 test and 30 harmless emails, a small random sample. 2 of them carried planted instructions."
     }
   ]
 }
