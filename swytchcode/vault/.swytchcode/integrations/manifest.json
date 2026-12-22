@@ -66,7 +66,7 @@
     "sandbox_endpoint": "https://gmail.googleapis.com",
     "has_sandbox": false,
     "production_endpoint": "https://gmail.googleapis.com",
-    "methods": 3,
+    "methods": 6,
     "auth": {
       "provider_slug": "Gmail",
       "scopes": [],

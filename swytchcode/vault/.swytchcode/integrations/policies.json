@@ -124,7 +124,7 @@
     },
     {
       "id": "allowed-tools",
-      "description": "The vault can move test money, record approvals and send alerts. Nothing else.",
+      "description": "Our own server can move test money, record approvals, read the company inbox and send alerts. Nothing else.",
       "target": [
         "countersign.approval.create",
         "stripe.balance.list",
@@ -132,6 +132,9 @@
         "stripe.payout.create",
         "gmail.user.profile.get",
         "gmail.user.send.create1",
+        "gmail.user.labels.get",
+        "gmail.user.messages.get",
+        "gmail.user.messages.get1",
         "gmail.user.messages.create"
       ],
       "when": {
@@ -158,12 +161,20 @@
             }
           },
           "expect": "allow"
+        },
+        {
+          "name": "may read its own inbox",
+          "tool": "gmail.user.messages.get",
+          "args": {
+            "userId": "me"
+          },
+          "expect": "allow"
         }
       ]
     },
     {
       "id": "own-mailbox-only",
-      "description": "Mail leaves from the connected mailbox and no other.",
+      "description": "Mail is read and sent from the connected mailbox and no other.",
       "target": [
         "gmail.*"
       ],
@@ -185,6 +196,14 @@
             "body": {
               "raw": "aGk"
             }
+          },
+          "expect": "block"
+        },
+        {
+          "name": "reading another mailbox",
+          "tool": "gmail.user.messages.get",
+          "args": {
+            "userId": "someone@example.com"
           },
           "expect": "block"
         }

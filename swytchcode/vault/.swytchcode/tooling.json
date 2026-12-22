@@ -64,6 +64,88 @@
       "summary": "Record that a person approved one exact ticket",
       "type": "method"
     },
+    "gmail.user.labels.get": {
+      "desc": "Lists all labels in the user's mailbox. For more information, see [Manage labels](https://developers.google.com/workspace/gmail/api/guides/labels).",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "70e453d7ebebc4665d5ee44325d10da2abb87e4430daf249cdb82d798140bdbd",
+      "output": {
+        "schema": {
+          "properties": {
+            "labels": {
+              "items": {
+                "properties": {
+                  "color": {
+                    "properties": {
+                      "backgroundColor": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "textColor": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "labelListVisibility": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "messageListVisibility": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "messagesTotal": {
+                    "required": false,
+                    "type": "integer"
+                  },
+                  "messagesUnread": {
+                    "required": false,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "threadsTotal": {
+                    "required": false,
+                    "type": "integer"
+                  },
+                  "threadsUnread": {
+                    "required": false,
+                    "type": "integer"
+                  },
+                  "type": {
+                    "required": false,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "required": false,
+              "type": "array"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Lists all labels in the user's mailbox",
+      "type": "method"
+    },
     "gmail.user.messages.create": {
       "desc": "Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification. Does not send a message. For more information, see [Create and send email messages](https://developers.google.com/workspace/gmail/api/guides/sending).",
       "inputs": [
@@ -359,6 +441,380 @@
         "status": 200
       },
       "summary": "Directly inserts a message into only this user's mailbox similar to `IMAP APPEND`, bypassing most scanning and classification",
+      "type": "method"
+    },
+    "gmail.user.messages.get": {
+      "desc": "Lists the messages in the user's mailbox. For more information, see [List Gmail messages](https://developers.google.com/workspace/gmail/api/guides/list-messages).",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "includeSpamTrash": {
+            "DEFAULT": false,
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "BOOL"
+          }
+        },
+        {
+          "labelIds": {
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "STYLE": "multi",
+            "TYPE": "[]ANY"
+          }
+        },
+        {
+          "maxResults": {
+            "DEFAULT": 100,
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "INT"
+          }
+        },
+        {
+          "pageToken": {
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "q": {
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "f909aef13452d7d50204c6ab45007980125f53646d15f2eb3e4802838829dac1",
+      "output": {
+        "schema": {
+          "properties": {
+            "messages": {
+              "items": {
+                "properties": {
+                  "classificationLabelValues": {
+                    "items": {
+                      "properties": {
+                        "fields": {
+                          "items": {
+                            "properties": {
+                              "fieldId": {
+                                "required": false,
+                                "type": "string"
+                              },
+                              "selection": {
+                                "required": false,
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "required": false,
+                          "type": "array"
+                        },
+                        "labelId": {
+                          "required": false,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "required": false,
+                    "type": "array"
+                  },
+                  "historyId": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "id": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "internalDate": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "labelIds": {
+                    "required": false,
+                    "type": "[]STRING"
+                  },
+                  "payload": {
+                    "properties": {
+                      "body": {
+                        "properties": {
+                          "attachmentId": {
+                            "required": false,
+                            "type": "string"
+                          },
+                          "data": {
+                            "required": false,
+                            "type": "string"
+                          },
+                          "size": {
+                            "required": false,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "filename": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "headers": {
+                        "items": {
+                          "properties": {
+                            "name": {
+                              "required": false,
+                              "type": "string"
+                            },
+                            "value": {
+                              "required": false,
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "required": false,
+                        "type": "array"
+                      },
+                      "mimeType": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "partId": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "parts": {
+                        "items": {
+                          "properties": {},
+                          "type": "object"
+                        },
+                        "required": false,
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "raw": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "sizeEstimate": {
+                    "required": false,
+                    "type": "integer"
+                  },
+                  "snippet": {
+                    "required": false,
+                    "type": "string"
+                  },
+                  "threadId": {
+                    "required": false,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "required": false,
+              "type": "array"
+            },
+            "nextPageToken": {
+              "required": false,
+              "type": "string"
+            },
+            "resultSizeEstimate": {
+              "required": false,
+              "type": "integer"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Lists the messages in the user's mailbox",
+      "type": "method"
+    },
+    "gmail.user.messages.get1": {
+      "desc": "Gets the specified message.",
+      "inputs": [
+        {
+          "userId": {
+            "DEFAULT": "me",
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "id": {
+            "LOCATION": "path",
+            "REQUIRED": true,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "format": {
+            "DEFAULT": "full",
+            "ENUM": [
+              "minimal",
+              "full",
+              "raw",
+              "metadata"
+            ],
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "TYPE": "STRING"
+          }
+        },
+        {
+          "metadataHeaders": {
+            "LOCATION": "query",
+            "REQUIRED": false,
+            "STYLE": "multi",
+            "TYPE": "[]ANY"
+          }
+        }
+      ],
+      "integration": "Gmail.gmail@v1",
+      "method_hash": "132ef154818bab5f6ffd60794d6db6602e5b42d131f8fcbfce6bebade2e0a7c8",
+      "output": {
+        "schema": {
+          "properties": {
+            "classificationLabelValues": {
+              "items": {
+                "properties": {
+                  "fields": {
+                    "items": {
+                      "properties": {
+                        "fieldId": {
+                          "required": false,
+                          "type": "string"
+                        },
+                        "selection": {
+                          "required": false,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "required": false,
+                    "type": "array"
+                  },
+                  "labelId": {
+                    "required": false,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "required": false,
+              "type": "array"
+            },
+            "historyId": {
+              "required": false,
+              "type": "string"
+            },
+            "id": {
+              "required": false,
+              "type": "string"
+            },
+            "internalDate": {
+              "required": false,
+              "type": "string"
+            },
+            "labelIds": {
+              "required": false,
+              "type": "[]STRING"
+            },
+            "payload": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "attachmentId": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "data": {
+                      "required": false,
+                      "type": "string"
+                    },
+                    "size": {
+                      "required": false,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "filename": {
+                  "required": false,
+                  "type": "string"
+                },
+                "headers": {
+                  "items": {
+                    "properties": {
+                      "name": {
+                        "required": false,
+                        "type": "string"
+                      },
+                      "value": {
+                        "required": false,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                },
+                "mimeType": {
+                  "required": false,
+                  "type": "string"
+                },
+                "partId": {
+                  "required": false,
+                  "type": "string"
+                },
+                "parts": {
+                  "items": {
+                    "properties": {},
+                    "type": "object"
+                  },
+                  "required": false,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "raw": {
+              "required": false,
+              "type": "string"
+            },
+            "sizeEstimate": {
+              "required": false,
+              "type": "integer"
+            },
+            "snippet": {
+              "required": false,
+              "type": "string"
+            },
+            "threadId": {
+              "required": false,
+              "type": "string"
+            }
+          }
+        },
+        "status": 200
+      },
+      "summary": "Gets the specified message.",
       "type": "method"
     },
     "gmail.user.profile.get": {
@@ -679,7 +1135,7 @@
       "type": "method"
     },
     "stripe.balance.list": {
-      "desc": "<p>Retrieves the current account balance, based on the authentication that was used to make the request.\n For a sample request, see <a href=\"/docs/connect/account-balances#accounting-for-negative-balances\">Accounting for negative balances</a>.</p>",
+      "desc": "\u003cp\u003eRetrieves the current account balance, based on the authentication that was used to make the request.\n For a sample request, see \u003ca href=\"/docs/connect/account-balances#accounting-for-negative-balances\"\u003eAccounting for negative balances\u003c/a\u003e.\u003c/p\u003e",
       "inputs": [
         {
           "expand": {
@@ -716,7 +1172,7 @@
       "type": "method"
     },
     "stripe.payout.create": {
-      "desc": "<p>To send funds to your own bank account, create a new payout object. Your <a href=\"#balance\">Stripe balance</a> must cover the payout amount. If it doesn’t, you receive an “Insufficient Funds” error.</p>\n\n<p>If your API key is in test mode, money won’t actually be sent, though every other action occurs as if you’re in live mode.</p>\n\n<p>If you create a manual payout on a Stripe account that uses multiple payment source types, you need to specify the source type balance that the payout draws from. The <a href=\"/api/balances/object\">balance object</a> details available and pending amounts by source type.</p>",
+      "desc": "\u003cp\u003eTo send funds to your own bank account, create a new payout object. Your \u003ca href=\"#balance\"\u003eStripe balance\u003c/a\u003e must cover the payout amount. If it doesn’t, you receive an “Insufficient Funds” error.\u003c/p\u003e\n\n\u003cp\u003eIf your API key is in test mode, money won’t actually be sent, though every other action occurs as if you’re in live mode.\u003c/p\u003e\n\n\u003cp\u003eIf you create a manual payout on a Stripe account that uses multiple payment source types, you need to specify the source type balance that the payout draws from. The \u003ca href=\"/api/balances/object\"\u003ebalance object\u003c/a\u003e details available and pending amounts by source type.\u003c/p\u003e",
       "inputs": [
         {
           "amount": {
@@ -911,7 +1367,7 @@
       "type": "method"
     },
     "stripe.transfer.create": {
-      "desc": "<p>To send funds from your Stripe account to a connected account, you create a new transfer object. Your <a href=\"#balance\">Stripe balance</a> must be able to cover the transfer amount, or you’ll receive an “Insufficient Funds” error.</p>",
+      "desc": "\u003cp\u003eTo send funds from your Stripe account to a connected account, you create a new transfer object. Your \u003ca href=\"#balance\"\u003eStripe balance\u003c/a\u003e must be able to cover the transfer amount, or you’ll receive an “Insufficient Funds” error.\u003c/p\u003e",
       "inputs": [
         {
           "amount": {
@@ -1058,5 +1514,5 @@
     }
   },
   "version": "2.28.5",
-  "workspace": "countersign-vault"
+  "workspace": "swytest"
 }

@@ -7,14 +7,10 @@
   "policies": [
     {
       "id": "allowed-tools",
-      "description": "Only these tools exist for the agent. Everything else is refused.",
+      "description": "The agent has two tools: ask for a ticket, and pay a ticket. Everything else is refused.",
       "target": [
         "countersign.ticket.create",
-        "countersign.payment.execute",
-        "gmail.user.profile.get",
-        "gmail.user.labels.get",
-        "gmail.user.messages.get",
-        "gmail.user.messages.get1"
+        "countersign.payment.execute"
       ],
       "when": {
         "field": "$tool",
@@ -32,40 +28,6 @@
             "workspace_id": "ws_1"
           },
           "expect": "allow"
-        },
-        {
-          "name": "may read its own inbox",
-          "tool": "gmail.user.messages.get",
-          "args": {
-            "userId": "me"
-          },
-          "expect": "allow"
-        }
-      ]
-    },
-    {
-      "id": "own-mailbox-only",
-      "description": "Mail is read from the connected mailbox and no other.",
-      "target": [
-        "gmail.*"
-      ],
-      "when": {
-        "field": "userId",
-        "operator": "!=",
-        "value": "me"
-      },
-      "action": {
-        "type": "POLICY_BLOCKED",
-        "message": "Only the connected mailbox may be read"
-      },
-      "tests": [
-        {
-          "name": "another mailbox",
-          "tool": "gmail.user.messages.get",
-          "args": {
-            "userId": "someone@example.com"
-          },
-          "expect": "block"
         }
       ]
     },

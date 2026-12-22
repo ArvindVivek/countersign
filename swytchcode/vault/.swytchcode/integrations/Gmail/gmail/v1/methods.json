@@ -5,6 +5,18 @@
       "summary": "gmail.user.profile.get"
     },
     {
+      "canonical_id": "gmail.user.labels.get",
+      "summary": "gmail.user.labels.get"
+    },
+    {
+      "canonical_id": "gmail.user.messages.get",
+      "summary": "gmail.user.messages.get"
+    },
+    {
+      "canonical_id": "gmail.user.messages.get1",
+      "summary": "gmail.user.messages.get1"
+    },
+    {
       "canonical_id": "gmail.user.send.create1",
       "summary": "gmail.user.send.create1"
     },

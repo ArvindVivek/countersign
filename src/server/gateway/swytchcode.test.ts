@@ -33,9 +33,9 @@ describe("policy files", () => {
     expect(results.filter((r) => !r.ok)).toEqual([]);
     expect(results.length).toBeGreaterThan(7);
   });
-  it("the agent project lists no bank tool and no way to send mail", () => {
+  it("the agent project lists two tools, and none for the bank or the mailbox", () => {
     const tools = Object.keys(JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode/agent/.swytchcode/tooling.json"), "utf8")).tools);
-    expect(tools.sort()).toEqual(["countersign.payment.execute", "countersign.ticket.create", "gmail.user.labels.get", "gmail.user.messages.get", "gmail.user.messages.get1", "gmail.user.profile.get"]);
+    expect(tools.sort()).toEqual(["countersign.payment.execute", "countersign.ticket.create"]);
   });
   // Swytchcode checks calls against one signed rule set per workspace, and it runs any tool those rules allow, listed in the project
   // or not. Sharing a workspace either gave the vault the agent's rules or gave the agent the bank.
@@ -44,8 +44,8 @@ describe("policy files", () => {
     expect(workspace("agent")).toBeTruthy();
     expect(workspace("agent")).not.toBe(workspace("vault"));
     const allowed = (p: "agent" | "vault") => readPolicies(p).policies.filter((r) => r.action.type === "ALLOW").flatMap((r) => r.target);
-    expect(allowed("agent").filter((t) => allowed("vault").includes(t))).toEqual(["gmail.user.profile.get"]);
-    expect(allowed("agent").filter((t) => t.startsWith("stripe."))).toEqual([]);
+    expect(allowed("agent").filter((t) => allowed("vault").includes(t))).toEqual([]);
+    expect(allowed("agent").every((t) => t.startsWith("countersign."))).toBe(true);
   });
 });
 
@@ -232,8 +232,8 @@ describe("inbox", () => {
       return { value: { status_code: 200, data } };
     });
     expect((await pullInbox(lab.id)).map((m) => m.subject)).toEqual(["One"]);
-    expect(tools[0]).toBe("agent:gmail.user.profile.get");
-    expect(tools.every((t) => t.startsWith("agent:"))).toBe(true);
+    expect(tools[0]).toBe("vault:gmail.user.profile.get");
+    expect(tools.every((t) => t.startsWith("vault:"))).toBe(true);
     const { messages } = await import("@/db/schema");
     await d.insert(messages).values(Object.keys(box).map((g) => ({ id: `m_${g}`, workspaceId: lab.id, fromName: "x", fromAddr: "x", toAddr: "x", subject: "x", body: "x", attachments: [], receivedAt: "2026-09-14T13:00:00Z", gmailId: g })));
     expect(await pullInbox(lab.id)).toEqual([]);
@@ -244,7 +244,7 @@ describe("a missing rules file", () => {
   it("shows a bank call without a key as blocked, not as a fault", async () => {
     setSwyRunner(async () => ({ error: '{"error":"missing credentials for stripe","category":"auth"}', cause: 3 }));
     expect(await swy("agent", "stripe.transfer.create", {})).toMatchObject({ kind: "blocked", ruleId: "allowed-tools" });
-    expect((await swy("agent", "gmail.user.messages.get", {})).kind).toBe("error");
+    expect((await swy("agent", "countersign.ticket.create", {})).kind).toBe("error");
     expect((await swy("vault", "stripe.transfer.create", {})).kind).toBe("error");
     setSwyRunner(null);
   });

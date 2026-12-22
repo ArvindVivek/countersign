@@ -3,8 +3,8 @@
  *   npx tsx scripts/swytchcode/setup.ts            keep what is there, fill in what is missing
  *   npx tsx scripts/swytchcode/setup.ts --refresh  download the Stripe and Gmail bundles again and trim them
  *   node --env-file=.env.local --import tsx scripts/swytchcode/setup.ts --connect   also store VAULT_KEY and the Stripe test key
- * Each project needs its own workspace once: "swy workspace use countersign-<project> --create" inside its folder.
- * Gmail needs a browser once per project: run "swy auth connect gmail" inside swytchcode/agent and swytchcode/vault.
+ * Each project needs its own workspace once: "swy workspace use <name> --create" inside its folder.
+ * Gmail needs a browser once: run "swy auth connect gmail" inside swytchcode/vault.
  * policies.json is written by hand and never touched here.
  */
 import { spawnSync } from "node:child_process";
@@ -13,8 +13,8 @@ import os from "node:os";
 import path from "node:path";
 
 const ROOT = path.join(process.cwd(), "swytchcode");
-/** Rules and connected accounts belong to a workspace. Each project has its own, so the agent's holds no bank key and no bank rule. */
-const workspaceOf = (project: string) => `countersign-${project}`;
+/** Rules and connected accounts belong to a workspace. Each project has its own, so the agent's holds no bank or mail key and no rule for them. */
+const WORKSPACES: Record<string, string> = { agent: "countersign-agent", vault: process.env.SWYTCHCODE_WORKSPACE ?? "swytest" };
 const BIN = path.join(process.cwd(), "node_modules", ".bin", "swytchcode");
 const LOCAL_URL = "http://localhost:3000";
 
@@ -35,7 +35,7 @@ const PROJECTS: Project[] = [
         fields: [["ticket_id", "STRING", true], ["vendor_id", "STRING", true], ["account_id", "STRING", true], ["amount_cents", "INT", true],
           ["workspace_id", "STRING", true], ["needs_approval", "BOOL", true], ["approval_id", "STRING", false]] },
     ],
-    libs: [{ lib: GMAIL, methods: ["gmail.user.profile.get", "gmail.user.labels.get", "gmail.user.messages.get", "gmail.user.messages.get1"] }],
+    libs: [],
   },
   {
     name: "vault",
@@ -45,7 +45,7 @@ const PROJECTS: Project[] = [
     ],
     libs: [
       { lib: STRIPE, methods: ["stripe.balance.list", "stripe.transfer.create", "stripe.payout.create"] },
-      { lib: GMAIL, methods: ["gmail.user.profile.get", "gmail.user.send.create1", "gmail.user.messages.create"] },
+      { lib: GMAIL, methods: ["gmail.user.profile.get", "gmail.user.labels.get", "gmail.user.messages.get", "gmail.user.messages.get1", "gmail.user.send.create1", "gmail.user.messages.create"] },
     ],
   },
 ];
@@ -132,7 +132,7 @@ function download(lib: Lib): { yaml: string; manifest: unknown } {
   try {
     swy(process.cwd(), ["init", "--non-interactive", "--editor", "none", "--mode", "sandbox", "--project", tmp, "--allow-unsafe-location"], true);
     const tooling = path.join(tmp, ".swytchcode", "tooling.json");
-    writeJson(tooling, { ...readJson(tooling), workspace: workspaceOf("vault") });
+    writeJson(tooling, { ...readJson(tooling), workspace: WORKSPACES.vault });
     const r = spawnSync(BIN, ["get", lib.get, "--non-interactive", "--yes"], { cwd: tmp, encoding: "utf8", timeout: 180_000 });
     if (r.status !== 0) throw new Error(`Could not download ${lib.get}. Run "swy login" and try again.\n${r.stdout}${r.stderr}`);
     const base = path.join(tmp, ".swytchcode", "integrations");
@@ -163,7 +163,7 @@ function build(p: Project, refresh: boolean) {
   const manifestFile = path.join(integrations, "manifest.json");
   const manifest = readJson(manifestFile);
   const tooling = readJson(toolingFile) as Json & { integrations?: Json; tools?: Json };
-  tooling.workspace = workspaceOf(p.name);
+  tooling.workspace = WORKSPACES[p.name];
   tooling.integrations = { ...tooling.integrations, "countersign.countersign": { version: "1.0.0" } };
 
   const own = path.join(integrations, "countersign", "countersign", "1.0.0");

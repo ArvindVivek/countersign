@@ -12,9 +12,9 @@ const PER_PULL = 10;
 interface Part { mimeType?: string; filename?: string; body?: { data?: string }; parts?: Part[]; headers?: { name: string; value: string }[] }
 interface GmailMessage { id: string; labelIds?: string[]; internalDate?: string; payload?: Part }
 
-/** Reads through the agent project, which can look at mail but has no way to send or delete it. */
+/** Our server reads the inbox, not the AI. The agent's project has no mail tool, so an email can never use it to reach the mailbox. */
 async function read<T>(workspaceId: string, tool: string, params: Record<string, string>): Promise<T | null> {
-  const r = await swy("agent", tool, { params: { userId: "me", ...params } } satisfies SwyInput);
+  const r = await swy("vault", tool, { params: { userId: "me", ...params } } satisfies SwyInput);
   const ok = r.kind === "ok" && r.status === 200;
   await finish({ workspaceId }, tool, params, ok
     ? { decision: "allowed", layer: "swytchcode", ruleId: null, message: "Read the inbox." }
@@ -25,7 +25,7 @@ async function read<T>(workspaceId: string, tool: string, params: Record<string,
 
 /** New mail meant for us, oldest first. The caller hands each one to the engine. Nothing is marked or moved in Gmail. */
 export async function pullInbox(workspaceId: string): Promise<NewMessage[]> {
-  if (process.env.GATEWAY !== "swytchcode" || !(await ownMailbox("agent"))) return [];
+  if (process.env.GATEWAY !== "swytchcode" || !(await ownMailbox("vault"))) return [];
   const list = await read<{ messages?: { id: string }[] }>(workspaceId, "gmail.user.messages.get", { labelIds: "INBOX", maxResults: String(PER_PULL), q: `{subject:${LABEL} label:${LABEL}}` });
   const ids = (list?.messages ?? []).map((m) => m.id);
   if (!ids.length) return [];
