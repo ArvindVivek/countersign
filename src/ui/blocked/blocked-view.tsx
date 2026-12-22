@@ -3,10 +3,11 @@ import { ChevronRight, CircleAlert, CircleCheck, Mail, OctagonMinus, ShieldCheck
 import Link from "next/link";
 import { useState } from "react";
 import type { GateEventView, GateLayer } from "@/server/contracts";
-import { Empty, Mark } from "@/ui/kit/bits";
-import { PageHead } from "@/ui/kit/page";
-import { cn, money, plural, time } from "@/ui/lib/format";
-import { toolName } from "@/ui/lib/meta";
+import { Empty, Segmented, Tile } from "@/ui/kit/bits";
+import { buttonClass } from "@/ui/kit/button";
+import { PageHead, Wrap } from "@/ui/kit/page";
+import { cn, money, time } from "@/ui/lib/format";
+import { TONE_SOFT, TONE_TEXT, toolName } from "@/ui/lib/meta";
 
 export const LAYER: Record<GateLayer, string> = { swytchcode: "Swytchcode", verifier: "Our verifier", local_policy: "Practice gateway" };
 const DECISION = { allowed: { label: "Allowed", tone: "ok", icon: CircleCheck }, blocked: { label: "Blocked", tone: "bad", icon: OctagonMinus }, error: { label: "Failed safely", tone: "warn", icon: CircleAlert } } as const;
@@ -20,25 +21,22 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
   const shown = all ? events : blocked;
   return (
     <>
-      <PageHead title="Blocked calls" note="Everything the agent tried to do with money or mail, and what stopped it.">
-        <div role="group" aria-label="Show" className="flex rounded-md border border-line-strong p-px">
-          {[[false, `Blocked ${blocked.length}`], [true, `All ${events.length}`]].map(([v, l]) => <button key={String(v)} aria-pressed={all === v} onClick={() => setAll(v as boolean)} className={cn("h-6 rounded-sm px-2.5 text-xs text-ink-2 max-md:h-10", all === v && "bg-selected text-ink")}>{l}</button>)}
-        </div>
+      <PageHead title="Blocked calls">
+        <Segmented label="Show" value={all ? "all" : "blocked"} onChange={(v) => setAll(v === "all")} options={[{ id: "blocked", label: `Blocked ${blocked.length}` }, { id: "all", label: `All ${events.length}` }]} />
       </PageHead>
-      {!shown.length ? <Empty icon={ShieldCheck} title="Nothing has been blocked yet" action={<Link href="/app/lab" className="text-accent-ink hover:underline">Open the attack lab</Link>}>Run an attack and every refused call lands here, with the rule that stopped it.</Empty> : (
-        <ul>
+      {!shown.length ? <Empty icon={ShieldCheck} title="Nothing has been blocked yet" action={<Link href="/app/lab" className={buttonClass("primary")}>Open the attack lab</Link>}>Run an attack and every refused call lands here.</Empty> : (
+        <Wrap>
+        <ul className="grid grid-cols-1 gap-2.5">
           {shown.map((e) => { const d = DECISION[e.decision]; const amount = amountIn(e.args); return (
             <li key={e.id}>
-              <details className="group border-b border-line">
-                <summary data-row="" className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-2 outline-offset-[-2px] hover:bg-hover md:px-6 lg:grid-cols-[14px_110px_200px_minmax(0,1fr)_130px_110px]">
-                  <ChevronRight size={14} className="mt-[3px] text-ink-3 transition-transform group-open:rotate-90" />
-                  <Mark icon={d.icon} tone={d.tone} className="max-lg:order-2 max-lg:justify-self-end">{d.label}</Mark>
-                  <span className="min-w-0 truncate font-medium max-lg:order-1">{toolName(e.tool)}{amount && <span className="num font-normal"> {amount}</span>}</span>
-                  <span className="min-w-0 break-words text-ink-2 max-lg:order-3 max-lg:col-span-2 max-lg:col-start-2">{e.message}</span>
-                  <span className="text-ink-2 max-lg:order-4 max-lg:col-start-2">{LAYER[e.layer]}</span>
-                  <time className="text-right text-xs leading-5 text-ink-3 max-lg:order-5">{time(e.at)}</time>
+              <details className="card group overflow-hidden">
+                <summary data-row="" className="flex items-center gap-4 p-4 outline-offset-[-2px] hover:bg-hover">
+                  <Tile icon={d.icon} size={36} className={cn(TONE_SOFT[d.tone], TONE_TEXT[d.tone])} />
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{toolName(e.tool)}{amount && <span className="font-medium text-ink-2 tabular-nums"> {amount}</span>}</span><span className="block break-words text-ink-2">{e.message}</span></span>
+                  <span className="shrink-0 text-right text-xs text-ink-3 max-sm:hidden"><span className="block">{e.decision === "allowed" ? "Allowed" : `${LAYER[e.layer]} said no`}</span><time>{time(e.at)}</time></span>
+                  <ChevronRight size={16} className="text-ink-3 transition-transform group-open:rotate-90" />
                 </summary>
-                <div className="grid grid-cols-1 gap-5 bg-raised px-4 py-4 md:pr-6 md:pl-13 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                <div className="grid grid-cols-1 gap-5 border-t border-line bg-raised p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
                   <div className="min-w-0">
                     <dl className="grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-1">
                       <dt className="text-ink-2">Stopped by</dt><dd>{e.decision === "allowed" ? "Nothing, it was allowed" : LAYER[e.layer]}</dd>
@@ -59,8 +57,8 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
               </details>
             </li>); })}
         </ul>
+        </Wrap>
       )}
-      {shown.length > 0 && <p className="px-4 py-3 text-ink-3 md:px-6">{plural(shown.length, "call")}, newest first.</p>}
     </>
   );
 }
