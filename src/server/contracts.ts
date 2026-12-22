@@ -122,6 +122,25 @@ export interface StoryStep { index: number; date: string; title: string; body: s
 export interface StoryView { step: number; steps: StoryStep[]; focusCaseId: string | null; focusCaseNumber: number | null }
 export interface AttackDef { id: string; name: string; asks: string /* sponsor's question */; tries: string; expect: string; stoppedBy: string }
 export interface AttackRun { attackId: string; passed: boolean; steps: { label: string; result: GateResult }[]; summary: string; dollarsAttempted: number; dollarsLost: number }
+/** One thing that happened, with enough to draw it. Read from the journal and the gateway's own list (src/server/live.ts). */
+export interface LiveCall {
+  callerName: string; calleeName: string; number: string; vendorName: string; kind: RequestKind | "receipt"; outcome: "confirmed" | "denied" | "no_answer";
+  trusted: boolean; last4: string | null; amountCents: number;
+}
+export interface LiveEvent {
+  id: string; seq: number | null; actor: string; type: string; title: string; caseNumber: number | null; caseTitle: string | null;
+  person?: { name: string; hue: number };
+  mail?: { fromName: string; fromAddr: string; subject: string; body: string; read: ReaderOutput | null };
+  /** Only in a practice company, where calls are simulated. */
+  call?: LiveCall;
+  ruling?: { ruling: Ruling; have: number; parties: Party[]; reason: string };
+  money?: { cents: number; bankName: string; last4: string };
+  unwind?: { root: string; items: { label: string; kind: UnwindItem["kind"] }[] };
+  gate?: { tool: string; decision: GateResult["decision"]; layer: GateLayer; message: string; attack: string | null };
+}
+/** `seq` is the newest journal entry, so the next question can start after it. */
+export interface LiveReply { seq: number; events: LiveEvent[]; gate: LiveEvent[] }
+export interface AgentStats { id: string; jobs: number; last: { title: string; at: string } | null; model: string | null; mode: "live" | "recorded" | "rules" | null }
 /** Read from bench/results/latest.json. Null until a real run exists; the screen then says so. */
 export interface BenchView {
   ranAt: string; command: string;
