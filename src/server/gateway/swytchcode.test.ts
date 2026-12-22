@@ -11,7 +11,7 @@ import { parse, pullInbox } from "./inbound";
 import { forgetMailbox, rawMail } from "./mail";
 import { gateway } from "./index";
 import { readPolicies } from "./local";
-import { readFailure, setSwyRunner } from "./swy";
+import { projectDir, readFailure, setSwyRunner } from "./swy";
 import { fakeSwytchcode, freshCompany, type FakeWorld } from "./testkit";
 import { release, verifier } from "./verifier";
 
@@ -228,5 +228,18 @@ describe("inbox", () => {
     const { messages } = await import("@/db/schema");
     await d.insert(messages).values(Object.keys(box).map((g) => ({ id: `m_${g}`, workspaceId: lab.id, fromName: "x", fromAddr: "x", toAddr: "x", subject: "x", body: "x", attachments: [], receivedAt: "2026-09-14T13:00:00Z", gmailId: g })));
     expect(await pullInbox(lab.id)).toEqual([]);
+  });
+});
+
+describe("two Swytchcode projects on one hosted server", () => {
+  // Calls are checked against one signed rule set per workspace. When both projects named the same one, a hosted server
+  // ran the vault under the agent's rules and every bank call was refused.
+  it("names a different workspace for each project", () => {
+    const workspace = (p: string) => (JSON.parse(readFileSync(path.join(process.cwd(), "swytchcode", p, ".swytchcode", "tooling.json"), "utf8")) as { workspace: string }).workspace;
+    expect(workspace("agent")).toBeTruthy();
+    expect(workspace("agent")).not.toBe(workspace("vault"));
+  });
+  it("refuses to run without a rules file, because Swytchcode would then allow everything", () => {
+    expect(() => projectDir("agent", "/nowhere")).toThrow(/rules for "agent" are missing/);
   });
 });

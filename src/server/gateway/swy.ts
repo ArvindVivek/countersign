@@ -45,18 +45,22 @@ function childEnv(): Record<string, string> {
   };
 }
 
-/** The CLI writes lock files next to its config, so a read-only deployment runs from a copy in the temp folder. */
-function projectDir(p: SwyProject): string {
-  const source = path.join(process.cwd(), "swytchcode", p);
+/**
+ * The CLI writes lock files next to its config, so a read-only deployment runs from a copy in the temp folder.
+ * Without a rules file the CLI allows every call, so a missing one stops us here.
+ */
+export function projectDir(p: SwyProject, root = process.cwd()): string {
+  const source = path.join(root, "swytchcode", p);
+  if (!existsSync(path.join(source, ".swytchcode", "integrations", "policies.json"))) throw new Error(`The Swytchcode rules for "${p}" are missing`);
   if (!hosted()) return source;
   const copy = path.join(STATE, p);
   if (!existsSync(copy)) cpSync(source, copy, { recursive: true });
   return copy;
 }
 
-const run = (args: string[], cwd: string, input: string) => new Promise<number | null>((resolve, reject) => {
+const run = (args: string[], project: SwyProject, input: string) => new Promise<number | null>((resolve, reject) => {
   const env = childEnv();
-  const child = spawn(env.COUNTERSIGN_SWY_BIN, args, { cwd, env: { ...process.env, ...env }, stdio: ["pipe", "ignore", "ignore"], timeout: TIMEOUT_MS });
+  const child = spawn(env.COUNTERSIGN_SWY_BIN, args, { cwd: projectDir(project), env: { ...process.env, ...env }, stdio: ["pipe", "ignore", "ignore"], timeout: TIMEOUT_MS });
   child.on("error", reject).on("close", resolve);
   child.stdin.end(input);
 });
@@ -66,9 +70,11 @@ let ready: Promise<void> | null = null;
 async function prepare(): Promise<void> {
   if (!hosted()) return;
   mkdirSync(path.join(STATE, "home"), { recursive: true });
-  const keys: [SwyProject, string, string | undefined][] = [["agent", "countersign", process.env.VAULT_KEY], ["vault", "stripe", testKey()]];
+  const keys: [SwyProject, string, string | undefined][] = [
+    ["agent", "countersign", process.env.VAULT_KEY], ["vault", "countersign", process.env.VAULT_KEY], ["vault", "stripe", testKey()],
+  ];
   for (const [project, provider, key] of keys) {
-    if (key && (await run(["auth", "connect", provider, "--library", provider, "--json"], projectDir(project), `${key}\n`)) !== 0)
+    if (key && (await run(["auth", "connect", provider, "--library", provider, "--json"], project, `${key}\n`)) !== 0)
       throw new Error(`Could not store the ${provider} key`);
   }
 }
