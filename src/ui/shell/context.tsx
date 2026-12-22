@@ -9,7 +9,7 @@ export interface ShellData {
   vendors: { id: string; name: string }[];
   attacks: Pick<AttackDef, "id" | "name">[];
 }
-export type Panel = "command" | "keys" | "write" | "nav" | null;
+export type Panel = "command" | "keys" | "write" | "nav" | "restart" | null;
 interface ShellCtx extends ShellData { panel: Panel; setPanel: Dispatch<SetStateAction<Panel>> }
 
 const Ctx = createContext<ShellCtx | null>(null);

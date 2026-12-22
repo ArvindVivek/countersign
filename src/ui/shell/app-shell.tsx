@@ -13,10 +13,12 @@ import { CommandMenu } from "./command";
 import { ShellProvider, useShell, type ShellData } from "./context";
 import { NAV_ITEMS } from "./nav";
 import { Sidebar } from "./sidebar";
-import { StoryDock, StoryProvider } from "./story";
+import { StoryBar, StoryProvider } from "./story";
+import { LiveProvider } from "@/ui/live/stage";
+import { RestartDialog } from "./restart";
 
 export function AppShell({ data, children }: { data: ShellData; children: ReactNode }) {
-  return <TipProvider><ShellProvider data={data}><StoryProvider><Frame>{children}</Frame></StoryProvider></ShellProvider><Toaster /></TipProvider>;
+  return <TipProvider><ShellProvider data={data}><LiveProvider><StoryProvider><Frame>{children}</Frame></StoryProvider></LiveProvider></ShellProvider><Toaster /></TipProvider>;
 }
 
 function Frame({ children }: { children: ReactNode }) {
@@ -29,14 +31,15 @@ function Frame({ children }: { children: ReactNode }) {
         <Sidebar mini={side === "mini"} onMini={() => setSide(side === "mini" ? "open" : "mini")} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col md:gap-2">
+        {shell.workspace.mode === "demo" && <div className="contents max-md:hidden"><StoryBar /></div>}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-line bg-surface/85 md:rounded-xl md:border md:shadow-[inset_0_1px_0_var(--c-sheen),0_20px_60px_-24px_var(--c-shade)]">
         <div className="flex items-center gap-2 border-b border-line px-2 py-1 md:hidden">
           <button onClick={() => setPanel("nav")} aria-label="Open the menu" className="grid size-10 place-items-center rounded-md text-ink-2"><MenuIcon size={18} /></button>
           <Wordmark /><span className="truncate font-semibold">{shell.workspace.name}</span>
         </div>
+        {shell.workspace.mode === "demo" && <div className="contents md:hidden"><StoryBar /></div>}
         <main id="main" className="quiet-scroll relative min-h-0 flex-1 overflow-y-auto">{children}</main>
         </div>
-        <StoryDock />
       </div>
       <D.Root open={panel === "nav"} onOpenChange={(o) => setPanel(o ? "nav" : null)}>
         <D.Portal>
@@ -47,6 +50,7 @@ function Frame({ children }: { children: ReactNode }) {
         </D.Portal>
       </D.Root>
       <CommandMenu />
+      <RestartDialog />
       <Dialog open={panel === "write"} onOpenChange={(o) => setPanel(o ? "write" : null)} title="Write an email" description="Send anything you like to the company inbox and see what happens to it." className="max-w-xl">
         <Composer onSent={() => setPanel(null)} />
       </Dialog>

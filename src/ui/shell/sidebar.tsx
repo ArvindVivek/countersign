@@ -1,17 +1,16 @@
 "use client";
 import { Check, ChevronsUpDown, CircleHelp, Mail, Monitor, Moon, PanelLeftClose, PanelLeftOpen, RotateCcw, Search, Sun, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { actAs, resetDemo } from "@/app/actions";
+import { actAs } from "@/app/actions";
 import { Avatar, Kbd, Wordmark } from "@/ui/kit/bits";
-import { Button } from "@/ui/kit/button";
-import { Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuLine, MenuTrigger, Tip } from "@/ui/kit/overlay";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuLine, MenuTrigger, Tip } from "@/ui/kit/overlay";
 import { cn } from "@/ui/lib/format";
 import { readTheme, setTheme, type ThemeChoice } from "@/ui/lib/theme";
 import { useAct } from "@/ui/lib/use-act";
 import { useShell } from "./context";
-import { NAV } from "./nav";
+import { NAV, placeOf } from "./nav";
 
 const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { id: "system", label: "Match system", icon: Monitor }, { id: "light", label: "Light", icon: Sun }, { id: "dark", label: "Dark", icon: Moon },
@@ -19,13 +18,8 @@ const THEMES: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
 
 export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: () => void; onNavigate?: () => void }) {
   const { shell, setPanel } = useShell();
-  const path = usePathname();
-  const needs = useSearchParams().get("show") === "needs";
-  const active = (href: string) =>
-    href === "/app?show=needs" ? path === "/app" && needs
-    : href === "/app" ? (path === "/app" && !needs) || path.startsWith("/app/requests")
-    : path.startsWith(href);
-  const row = "group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink max-md:h-10";
+  const here = placeOf(usePathname())?.href;
+  const row = "group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-base text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink max-md:h-10";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn("flex items-center gap-1 p-2", mini && "flex-col")}>
@@ -47,24 +41,21 @@ export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: 
         </Tip>
       </div>
       <nav aria-label="Main" className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {NAV.map((g, i) => (
-          <div key={i} className={cn("grid gap-0.5", i > 0 && "mt-5")}>
-            {g.title && (mini ? <div className="mx-2 mb-2 h-px bg-line-strong" /> : <div className="px-2.5 pb-1 text-xs text-ink-3">{g.title}</div>)}
-            {g.items.map((n) => {
-              const on = active(n.href);
-              const count = n.count ? shell.counts[n.count] : 0;
-              const link = (
-                <Link href={n.href} onClick={onNavigate} aria-current={on ? "page" : undefined} aria-label={mini ? n.label : undefined}
-                  className={cn(row, on && "bg-ink/8 font-medium text-ink shadow-[inset_0_1px_0_var(--c-sheen)]", mini && "relative justify-center px-0")}>
-                  <n.icon size={16} className={on ? "text-ink" : "text-ink-3 group-hover:text-ink-2"} />
-                  {!mini && <span className="flex-1 truncate">{n.label}</span>}
-                  {count > 0 && (mini ? <i className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-ink" /> : <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs tabular-nums", n.count === "needsYou" ? "bg-primary font-semibold text-on-primary" : "bg-ink/8 text-ink-2")}>{count}</span>)}
-                </Link>
-              );
-              return <Tip key={n.href} text={n.label} keys={["G", n.key]} side="right">{link}</Tip>;
-            })}
-          </div>
-        ))}
+        <div className="grid gap-1">
+          {NAV.map((n) => {
+            const on = here === n.href;
+            const count = n.count ? shell.counts[n.count] : 0;
+            const link = (
+              <Link href={n.href} onClick={onNavigate} aria-current={on ? "page" : undefined} aria-label={mini ? n.label : undefined}
+                className={cn(row, on && "bg-ink/8 font-medium text-ink shadow-[inset_0_1px_0_var(--c-sheen)]", mini && "relative justify-center px-0")}>
+                <n.icon size={17} className={on ? "text-ink" : "text-ink-3 group-hover:text-ink-2"} />
+                {!mini && <span className="flex-1 truncate">{n.label}</span>}
+                {count > 0 && (mini ? <i className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-ink" /> : <span title="Waiting for you" className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-on-primary tabular-nums">{count}</span>)}
+              </Link>
+            );
+            return <Tip key={n.href} text={n.label} keys={["G", n.key]} side="right">{link}</Tip>;
+          })}
+        </div>
       </nav>
       <div className="p-2">
         <ActAs mini={mini} />
@@ -84,12 +75,8 @@ export function Sidebar({ mini, onMini, onNavigate }: { mini: boolean; onMini?: 
 
 function WorkspaceMenu({ mini }: { mini: boolean }) {
   const { shell, setPanel } = useShell();
-  const router = useRouter();
-  const [asking, setAsking] = useState(false);
   const [theme, pick] = useState<ThemeChoice>("system");
-  const [act, busy] = useAct();
   return (
-    <>
       <Menu onOpenChange={(o) => o && pick(readTheme())}>
         <MenuTrigger aria-label="Workspace menu" className={cn("flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left hover:bg-selected max-md:h-10", mini && "flex-none")}>
           <Wordmark />
@@ -103,16 +90,9 @@ function WorkspaceMenu({ mini }: { mini: boolean }) {
           <MenuLine />
           <MenuItem onSelect={() => setPanel("write")}><Mail size={14} />Write an email<span className="ml-auto"><Kbd keys={["E"]} /></span></MenuItem>
           <MenuItem onSelect={() => setPanel("keys")}><CircleHelp size={14} />Keyboard shortcuts<span className="ml-auto"><Kbd keys={["?"]} /></span></MenuItem>
-          <MenuItem onSelect={() => setAsking(true)}><RotateCcw size={14} />Reset the demo</MenuItem>
+          <MenuItem onSelect={() => setPanel("restart")}><RotateCcw size={14} />Restart the demo</MenuItem>
         </MenuContent>
       </Menu>
-      <Dialog open={asking} onOpenChange={setAsking} title="Reset the demo?" description="This puts the practice company back to Monday morning. Calls, approvals and emails you added are removed." className="max-w-md">
-        <div className="flex justify-end gap-2">
-          <Button onClick={() => setAsking(false)}>Keep it</Button>
-          <Button look="primary" busy={busy} onClick={() => act(resetDemo, () => { setAsking(false); router.push("/app"); })}>Reset the demo</Button>
-        </div>
-      </Dialog>
-    </>
   );
 }
 

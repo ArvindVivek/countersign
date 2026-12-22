@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
 import { cn } from "@/ui/lib/format";
+import { HubTabs } from "@/ui/shell/hub-tabs";
 import { Skeleton } from "./bits";
 
 /** The frosted bar at the top of a screen: its name, a few words, and its controls. */
 export const PageHead = ({ title, note, children, className }: { title: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }) => (
   <header className={cn("sticky top-0 z-20 flex min-h-15 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface/75 px-4 py-2.5 backdrop-blur-xl md:px-8", className)}>
     <div className="min-w-0 flex-1 basis-32"><h1 className="text-lg font-semibold tracking-tight break-words">{title}</h1>{note && <p className="text-ink-3">{note}</p>}</div>
+    <HubTabs />
     {children}
   </header>
 );
-export const Wrap = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("mx-auto grid max-w-[1180px] grid-cols-1 gap-4 px-4 py-6 md:px-8", className)}>{children}</div>;
+export const Wrap = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("mx-auto grid w-full max-w-[1180px] grid-cols-1 gap-4 px-4 py-6 md:px-8", className)}>{children}</div>;
 
 /** The rounded box that holds a list. Its rows keep their own lines. */
 export const ListCard = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("card overflow-hidden [&_li:last-child>*]:border-b-0", className)}>{children}</div>;

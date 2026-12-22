@@ -7,5 +7,5 @@ import { workspace } from "@/ui/server";
 export const metadata: Metadata = { title: "Rules", description: "What the agent can never do, in plain English." };
 
 export default async function Page() {
-  return <><PageHead title="Rules" /><RulesView policies={await getPolicies(await workspace())} /></>;
+  return <><PageHead title="Safety" /><RulesView policies={await getPolicies(await workspace())} /></>;
 }

@@ -1,3 +1,3 @@
 import { PageSkeleton } from "@/ui/kit/page";
 
-export default function Loading() { return <PageSkeleton title="Results" stats={3} rows={8} />; }
+export default function Loading() { return <PageSkeleton title="Attack lab" stats={3} rows={8} />; }

@@ -1,3 +1,3 @@
 import { PageSkeleton } from "@/ui/kit/page";
 
-export default function Loading() { return <PageSkeleton title="Rules" cards={6} rows={0} />; }
+export default function Loading() { return <PageSkeleton title="Safety" cards={6} rows={0} />; }

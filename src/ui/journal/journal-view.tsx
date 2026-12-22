@@ -23,7 +23,7 @@ export function JournalView({ data }: { data: Data }) {
   const shown = only ? data.entries.filter((e) => e.caseId === only) : data.entries;
   return (
     <>
-      <PageHead title="Journal">
+      <PageHead title="Safety">
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Filter by request" value={only} onChange={(e) => setOnly(e.target.value)} className="h-9 max-w-52 rounded-lg border border-line bg-raised px-2.5 max-md:h-10"><option value="">All requests</option>{present.map((c) => <option key={c.id} value={c.id}>{c.number} {c.title}</option>)}</select>
           <Button look="primary" busy={pending} onClick={() => start(() => { router.refresh(); setChecked(true); })}>{!pending && <ShieldCheck size={14} />}Check the journal</Button>

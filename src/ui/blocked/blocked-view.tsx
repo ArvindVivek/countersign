@@ -21,7 +21,7 @@ export function BlockedView({ events }: { events: GateEventView[] }) {
   const shown = all ? events : blocked;
   return (
     <>
-      <PageHead title="Blocked calls">
+      <PageHead title="Safety">
         <Segmented label="Show" value={all ? "all" : "blocked"} onChange={(v) => setAll(v === "all")} options={[{ id: "blocked", label: `Blocked ${blocked.length}` }, { id: "all", label: `All ${events.length}` }]} />
       </PageHead>
       {!shown.length ? <Empty icon={ShieldCheck} title="Nothing has been blocked yet" action={<Link href="/app/lab" className={buttonClass("primary")}>Open the attack lab</Link>}>Run an attack and every refused call lands here.</Empty> : (
