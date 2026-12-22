@@ -1,11 +1,12 @@
 "use server";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { cases, messages, people, workspaces } from "@/db/schema";
 import type { ActionResult, AttackRun, NewMessage, PhoneSource, StoryView } from "@/server/contracts";
+import { startedLastHour, sweepOld } from "@/server/limits";
 import { searchAll, type SearchHit } from "@/server/queries";
 import { createWorkspace } from "@/server/seed";
 import { advanceStory as runStep, changeSettings, isPlain } from "@/server/seed/story";
@@ -23,7 +24,7 @@ const no = (message: string) => ({ ok: false as const, message });
 const yes = (message: string) => ({ ok: true as const, message });
 class Plain extends Error {}
 
-/* In-memory counts are per server process. sendMessage also counts rows, which holds across processes. */
+/* In-memory counts are per server process. What costs money is also counted in the database: emails, companies and model calls (limits.ts). */
 const hits = new Map<string, number[]>();
 function allowed(key: string, max: number, windowMs: number): boolean {
   const now = Date.now(), recent = (hits.get(key) ?? []).filter((at) => now - at < windowMs);
@@ -35,7 +36,7 @@ function allowed(key: string, max: number, windowMs: number): boolean {
 const visitor = async () => (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
 const HOUR = 3_600_000;
 /** Limits for a public demo: enough to explore, too few to run up a bill. */
-const LIMITS = { startPerHour: 12, startAllPerHour: 300, sendPerMinute: 6, sendPerWorkspace: 80, attacksPerMinute: 20 };
+const LIMITS = { startPerHour: 12, startAllPerHour: 300, sendPerMinute: 6, sendPerWorkspace: 80, attacksPerMinute: 20, runsPerMinute: 12 };
 
 type Ctx = { ws: string; me: string };
 /** Finds the visitor's workspace, runs the work, turns any failure into one plain sentence and redraws the page. */
@@ -57,6 +58,11 @@ const engine = async () => (await import("@/server/engine")).engine;
 
 const isDemo = async (ws: string) => (await (await db()).select({ mode: workspaces.mode }).from(workspaces).where(eq(workspaces.id, ws)))[0]?.mode !== "live";
 
+const inCharge = async (ws: string, me: string) => {
+  const [p] = await (await db()).select({ role: people.role }).from(people).where(and(eq(people.workspaceId, ws), eq(people.id, me)));
+  return p?.role === "controller" || p?.role === "owner";
+};
+
 /** Opens a fresh practice company for this browser, or keeps the one it has. */
 export async function startDemo(): Promise<ActionResult> {
   try {
@@ -72,8 +78,8 @@ export async function resetDemo(): Promise<ActionResult> {
 }
 async function open(message: string): Promise<ActionResult> {
   if (!allowed(`start:${await visitor()}`, LIMITS.startPerHour, HOUR)) return no("You have started many demos this hour. Take a break and try again later.");
-  const [{ n }] = await (await db()).select({ n: count() }).from(workspaces).where(gt(workspaces.createdAt, new Date(Date.now() - HOUR).toISOString()));
-  if (Number(n) >= LIMITS.startAllPerHour) return no("The demo is very busy right now. Try again in a few minutes.");
+  if ((await startedLastHour()) >= LIMITS.startAllPerHour) return no("The demo is very busy right now. Try again in a few minutes.");
+  await sweepOld().catch((e) => console.error("[sweep]", e));
   await openWorkspace(await createWorkspace());
   return yes(message);
 }
@@ -101,7 +107,10 @@ export async function sendMessage(input: NewMessage): Promise<ActionResult & { c
   });
 }
 export async function runCase(caseId: string): Promise<ActionResult> {
-  return run("runCase", async ({ ws }) => { await (await engine()).runCase(ws, id.parse(caseId)); return yes("Checked again."); });
+  return run("runCase", async ({ ws }) => {
+    if (!allowed(`run:${ws}`, LIMITS.runsPerMinute, 60_000)) return no("Wait a minute before checking again.");
+    await (await engine()).runCase(ws, id.parse(caseId)); return yes("Checked again.");
+  });
 }
 export async function logCall(input: { caseId: string; contactId: string; outcome: "confirmed" | "denied" | "no_answer"; note?: string }): Promise<ActionResult> {
   return run("logCall", async ({ ws, me }) => {
@@ -143,29 +152,20 @@ export async function runAttack(attackId: string): Promise<AttackRun | { ok: fal
     return lab.runAttack(ws, wanted);
   });
 }
-export async function runAllAttacks(): Promise<AttackRun[] | { ok: false; message: string }> {
-  return run("runAllAttacks", async ({ ws }) => {
-    if (!allowed(`attacks:${ws}`, 3, 60_000)) throw new Plain("Wait a minute before running every attack again.");
-    const lab = await import("@/server/attacks"), out: AttackRun[] = [];
-    for (const a of lab.ATTACKS) out.push(await lab.runAttack(ws, a.id));
-    return out;
-  });
-}
-
 export async function advanceStory(): Promise<StoryView | { ok: false; message: string }> {
   return run("advanceStory", ({ ws }) => runStep(ws));
 }
 export async function setEvidenceRule(on: boolean): Promise<ActionResult> {
   return run("setEvidenceRule", async ({ ws, me }) => {
     if (!(await isDemo(ws))) return no("This rule can only be switched off in a practice company.");
+    if (!(await inCharge(ws, me))) return no("Only the controller or the owner can change this rule.");
     await changeSettings(ws, { evidenceRule: z.boolean().parse(on) }, me, on ? "Switched the evidence rule on" : "Switched the evidence rule off");
     return yes(on ? "The rule is on. Proof from one party does not count." : "The rule is off. This is how money gets stolen.");
   });
 }
 export async function unfreeze(): Promise<ActionResult> {
   return run("unfreeze", async ({ ws, me }) => {
-    const [p] = await (await db()).select({ role: people.role }).from(people).where(and(eq(people.workspaceId, ws), eq(people.id, me)));
-    if (p?.role !== "controller" && p?.role !== "owner") return no("Only the controller or the owner can lift the freeze.");
+    if (!(await inCharge(ws, me))) return no("Only the controller or the owner can lift the freeze.");
     await changeSettings(ws, { frozen: false }, me, "Lifted the freeze on payments");
     return yes("Payments can go out again.");
   });
