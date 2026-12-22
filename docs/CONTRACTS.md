@@ -32,8 +32,24 @@ Order and invoice for the story: PO-2291, Eastgate Plaza paving, $48,200.00, inv
 All phone numbers use the 555-01xx form (+1555555 01xx). All companies are invented.
 
 ## Environment
-`GATEWAY=swytchcode|local` (default local) · `LLM_MODE=live|recorded` (default recorded) · `ADAPTION_API_KEY` · `ADAPTION_BASE_URL` · `READER_MODEL`, `AGENT_MODEL` (default `gemma-4-31b-it`) ·
-`DATABASE_URL` (unset = local PGlite in `.data/pg`) · `VAULT_KEY` (shared secret between Swytchcode's provider call and our verifier routes) · `STRIPE_SECRET_KEY` · `ALERT_TO` · `APP_URL`.
+| Variable | Meaning |
+| --- | --- |
+| `GATEWAY` | `local` (default): our own code judges the rules. `swytchcode`: every call goes through Swytchcode |
+| `LLM_MODE` | `recorded` (default): a saved answer, else plain code. `auto`: a saved answer, else the live model, else plain code. `live`: the live model, else plain code |
+| `LLM_RECORD` | `1` saves each live answer in `fixtures/llm` |
+| `ADAPTION_API_KEY`, `ADAPTION_BASE_URL` | the model service. Without a key no live call is made |
+| `READER_MODEL`, `AGENT_MODEL` | both default to `gemma-4-31b-it`. `AGENT_MODEL` covers the Investigator, Planner and Reporter |
+| `DATABASE_URL` | hosted Postgres. Unset = local PGlite in `.data/pg-<number of migrations>` |
+| `LOCAL_DB` | `memory` = a local database thrown away on exit. Ignored when `DATABASE_URL` is set |
+| `APP_SECRET` | signs the cookies and seals the journal. A production build does not run without it |
+| `VAULT_KEY` | shared secret between Swytchcode's provider call and our verifier routes, which refuse every call without it |
+| `STRIPE_SECRET_KEY` | used only if it starts with `sk_test_` |
+| `ALERT_TO` | the one mailbox the app may touch. Unset = alerts stay in the app's outbox |
+| `APP_URL` | where Swytchcode reaches our `/api/vault` routes |
+| `SWYTCHCODE_TOKEN` | read by the Swytchcode CLI on a server without a login |
+| `SWYTCHCODE_HOSTED` | set to anything to run the CLI the way it runs on Vercel, with its own empty home folder |
+
+Tests and tools only: `LIVE_URL` (browser tests against a live site), `READER_API_KEY` (`bench/reader-eval.ts`).
 Secrets live in `.env.local`, never printed.
 
 ## Ownership (nobody edits another package's files; no git; no package.json edits, ask instead)
