@@ -14,7 +14,16 @@ async function open(page: Page) {
   await expect(page).toHaveURL(/\/app$/, { timeout: 40_000 });
   await expect(page.getByRole("button", { name: "Open the mail" })).toBeVisible();
 }
-const step = (page: Page, cta: string) => page.getByRole("complementary", { name: "Guided story" }).getByRole("button", { name: cta }).click();
+/** Anything the agents do takes the whole screen. Skipping ends the show, never the work. */
+async function skip(page: Page) {
+  const stage = page.getByRole("dialog");
+  await stage.getByRole("button", { name: /Skip|Close/ }).click();
+  await expect(stage).toBeHidden({ timeout: 60_000 });
+}
+async function step(page: Page, cta: string) {
+  await page.getByRole("complementary", { name: "Guided story" }).getByRole("button", { name: cta }).click();
+  await skip(page);
+}
 
 test("the landing page leads into the app", async ({ page }) => {
   await page.goto("/");
@@ -41,6 +50,7 @@ test("the guided story runs from a normal morning to a full recovery", async ({ 
   await step(page, "Receive the bill");
   await expect(main.getByRole("heading", { name: "Harbor Paving wants a new bank account" })).toBeVisible();
   await step(page, "Call Kyle");
+  await main.getByRole("tabpanel", { name: "Proof" }).getByText("Every item in full").click();
   await expect(main.getByText("Does not count. Came through a contact we never confirmed").first()).toBeVisible();
   await step(page, "Call Dana");
   await expect(main.getByText("Contradicted").filter({ visible: true }).first()).toBeVisible();
@@ -48,7 +58,7 @@ test("the guided story runs from a normal morning to a full recovery", async ({ 
   await expect(page.getByRole("link", { name: /Blocked calls/ })).toContainText("3");
   await step(page, "Switch it off");
   await step(page, "Start recovery");
-  await expect(page.getByText("That is the whole story.")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Guided story" }).getByText("That is the whole story.")).toBeVisible();
   await page.goto("/app/payments");
   await expect(main.getByText("$61,900.00").first()).toBeVisible();
 });
@@ -61,6 +71,7 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await page.getByLabel("Subject").fill("New vendor setup");
   await page.getByLabel("Message").fill("We would like to be set up as a vendor. Bluestone Masonry banks at Union Harbor Credit Union, account ending 2946.\n\nCall me at (555) 555-0171\nAlma");
   await page.getByRole("button", { name: "Send the email" }).click();
+  await skip(page);
   await page.getByRole("button", { name: "Add a number to call" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Phone number").fill("(555) 555-0171");
@@ -70,14 +81,35 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await dialog.getByLabel("Phone number").fill("(555) 555-0172");
   await dialog.getByRole("button", { name: "Save the number" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Log the call" }).first().click();
+  await page.getByRole("button", { name: "Make the call" }).first().click();
   await expect(page.getByRole("dialog").getByText("(555) 555-0172")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("radio", { name: "Maya Okafor" }), "whoever found the number cannot also call it").toHaveCount(0);
   await expect(page.getByRole("dialog").getByRole("radio", { name: "Luis Ferreira" })).toHaveCount(1);
-  await page.getByRole("dialog").getByText("They said yes").click();
+  await page.getByRole("dialog").getByText("Yes, it was us").click();
   await page.getByRole("dialog").getByRole("checkbox").check();
-  await page.getByRole("dialog").getByRole("button", { name: "Log the call" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start the call" }).click();
+  await skip(page);
   await expect(page.getByRole("main").getByText("Proven").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("a call plays with its words, and the request keeps the transcript", async ({ page }) => {
+  await open(page);
+  for (const cta of ["Open the mail", "Look back", "Receive the bill"]) await step(page, cta);
+  await page.getByRole("complementary", { name: "Guided story" }).getByRole("button", { name: "Call Kyle" }).click();
+  const stage = page.getByRole("dialog");
+  await expect(stage.getByText("Did you ask us to pay you at a new bank?")).toBeVisible({ timeout: 40_000 });
+  await expect(stage.getByText("Yes, that is our new account.")).toBeVisible();
+  await skip(page);
+  await page.getByRole("tab", { name: "Call", exact: true }).click();
+  await expect(page.getByRole("main").getByText("They said yes, but it doesn’t count")).toBeVisible();
+});
+
+test("the demo can be started over", async ({ page }) => {
+  await open(page);
+  await step(page, "Open the mail");
+  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByRole("button", { name: "Open the mail" })).toBeVisible({ timeout: 40_000 });
 });
 
 test("all twelve attacks are stopped", async ({ page }) => {
@@ -101,7 +133,7 @@ test("the journal proves it was not changed", async ({ page }) => {
 test("a phone screen never scrolls sideways", async ({ page }) => {
   await open(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/", "/app", "/app/requests/1049", "/app/lab", "/app/results", "/app/rules", "/app/payments", "/app/vendors"]) {
+  for (const path of ["/", "/app", "/app/requests/1049", "/app/agents", "/app/lab", "/app/results", "/app/rules", "/app/payments", "/app/vendors"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0);
