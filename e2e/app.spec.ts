@@ -18,8 +18,18 @@ const step = (page: Page, cta: string) => page.getByRole("complementary", { name
 
 test("the landing page leads into the app", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /demo|practice|try/i }).first().click();
+  await page.getByRole("link", { name: "Open the demo" }).first().click();
   await expect(page.getByRole("button", { name: "Open the practice company" })).toBeVisible();
+});
+
+test("the landing page runs the real rule: one party fails, two succeed", async ({ page }) => {
+  await page.goto("/");
+  const thief = (name: string) => page.getByRole("switch", { name: `The thief controls: ${name}` });
+  await expect(page.getByText("The money waits.")).toBeVisible();
+  await thief("The vendor’s mailbox").click();
+  await expect(page.getByText("The money stays.")).toBeVisible();
+  await thief("The vendor’s phone").click();
+  await expect(page.getByText("You got it.")).toBeVisible();
 });
 
 test("the guided story runs from a normal morning to a full recovery", async ({ page }) => {
