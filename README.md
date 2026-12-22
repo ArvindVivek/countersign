@@ -45,6 +45,12 @@ flowchart TD
   bank --> watch["Ask the vendor if it arrived, undo everything if not"]
 ```
 
+## What is real
+
+Swytchcode, the hosted agents and the Stripe test transfers are real on the public site. The site doesn't touch a mailbox, since every visitor would be sharing it, so there the alerts stay inside the app.
+
+With `npm run demo` on my own machine everything is connected. A real email arrives in Gmail, the small model I trained with Adaption reads it on my own hardware, the other three agents run live, Swytchcode checks every payment, Stripe moves test money, and a blocked call sends a real alert email. The phone calls are always simulated and say so. The setup is in [docs/demo-setup.md](docs/demo-setup.md).
+
 ## How Swytchcode is used
 
 Swytchcode sits between software and the services it calls, and checks each call against rules before it goes out. I split it into two projects so that the side the AI works on has no bank tool, no mailbox and no key for either.

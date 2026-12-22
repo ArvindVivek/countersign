@@ -11,6 +11,8 @@ npm run dev                   # http://localhost:3000, no keys needed
 npm run gate                  # unit tests, types, lint, build, browser tests. Run before you say something works
 npx vitest run src/core       # one folder of tests
 npm run e2e                   # needs a build first. Port 3333, throwaway database, saved answers
+npm run demo:check            # are the trained Reader, Adaption, Swytchcode, Gmail and Stripe ready? See docs/demo-setup.md
+npm run demo                  # everything real on port 3210, for recording
 npx tsx bench/run.ts          # money benchmark, rewrites bench/results/*.json
 npx playwright test -c e2e-hosted.config.ts   # the same browser tests on the public site: real calls, real quota
 ```
