@@ -79,8 +79,8 @@ Even at 0% this arm would still lose the bills cut into small pieces, because no
 order whose work has not been done. A real vendor is paid too early, to the account on file. No money reached a new account.
 
 **What Countersign costs.** 420 honest requests (8.3%) were not paid. All are one scheme: a real finance company that now
-collects for a vendor writes from its own address. The vendor's yes on the phone is one party, and nothing else counts. When
-this was written, the app had no way to add the vendor's own email to that case as a second party. It also takes about 21% more person steps
+collects for a vendor writes from its own address. The vendor's yes on the phone is one party, and nothing else counts.
+It also takes about 21% more person steps
 than spending rules at 70%.
 
 | Two trusted parties | Lost of $340.7M | Frauds paid | Honest bills paid |
@@ -98,7 +98,7 @@ So do a buyer and a receiver working together, on unordered bills and made-up ve
 | Chain rule | $83.3M | 4,620 | The most important part: a thief adds a contact, then vouches through it |
 | Party counting | $45.8M | 5,040 | One stolen phone or one insider is enough. It also pays the honest finance company requests |
 | Trusted call rule | $2.0M | 420 | **Adds no safety alone here.** Party counting already blocks an email by itself. Without the call, honest changes have no second party and stall |
-| Call rule and party counting | $46.6M | 4,620 | A stolen mailbox or portal login is enough |
+| Call rule and party counting | $38.9M | 3,780 | A stolen mailbox or portal login is enough |
 
 ## Limits
 - **Counts are not a random sample.** The Countersign ruling does not depend on the amount, so the 20 sizes repeat the same
@@ -106,8 +106,8 @@ So do a buyer and a receiver working together, on unordered bills and made-up ve
   real life, where most mail is honest.
 - Every arm is told exactly what the message says. Reading mistakes are not in these dollars.
 - Invented rates: 8% of honest vendors have a dead phone number, 6% of honest bills wait for a receipt, 4% for an order.
-- When there is no working trusted number, two people look one up independently. The core rules allow that, but when
-  this was written the app had no screen for it.
+- When there is no working trusted number, two people look one up independently. In the app, one person adds
+  the number and another has to find it again and call it.
 - The simulation follows the app's evidence rules but does not run its database or its gateway.
 
 ## The Reader evaluation
