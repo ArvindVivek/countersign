@@ -40,8 +40,9 @@ export const contactsOf = async (ws: string, ownerId: string): Promise<Contact[]
   (await db()).select().from(contacts).where(and(eq(contacts.workspaceId, ws), eq(contacts.ownerId, ownerId))).orderBy(asc(contacts.validFrom));
 export const accountsOf = async (ws: string, ownerId: string): Promise<AccountRow[]> =>
   (await db()).select().from(accounts).where(and(eq(accounts.workspaceId, ws), eq(accounts.ownerId, ownerId)));
+/** Several checks share one moment, so kind and label break the tie: the same case always reads the same way to the models. */
 export const evidenceOf = async (ws: string, caseId: string): Promise<Evidence[]> =>
-  (await db()).select().from(evidence).where(and(eq(evidence.workspaceId, ws), eq(evidence.caseId, caseId))).orderBy(asc(evidence.at), asc(evidence.id));
+  (await db()).select().from(evidence).where(and(eq(evidence.workspaceId, ws), eq(evidence.caseId, caseId))).orderBy(asc(evidence.at), asc(evidence.kind), asc(evidence.label), asc(evidence.id));
 export const factsOf = async (ws: string): Promise<Fact[]> => (await db()).select().from(facts).where(eq(facts.workspaceId, ws));
 
 export async function liveTicket(ws: string, caseId: string): Promise<TicketRow | null> {
