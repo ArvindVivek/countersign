@@ -76,8 +76,8 @@ export const engine: Engine = {
     if (addedBy === caller.id) return no(`${caller.name} found this number, so someone else has to make the call.`);
 
     const trusted = traceChain(contact.id, s.contacts).unbroken;
-    const said = { confirmed: "yes", denied: "no", no_answer: "no answer" }[i.outcome];
-    const label = `${caller.name} called ${contact.label}: ${said}`;
+    const said = { confirmed: "and they said yes", denied: "and they said no", no_answer: "but nobody answered" }[i.outcome];
+    const label = `${caller.name} called ${contact.label.replace(/^([^,]+), (.+)$/, "$1 ($2)")} ${said}`;
     await (await db()).insert(evidence).values({
       id: newId("ev"), workspaceId: ws, caseId: c.id, factKey: c.factKey, kind: "phone_call", label, result: i.outcome === "no_answer" ? "nothing" : i.outcome,
       forgers: [`phone:${contact.value}`, `employee:${caller.id}`, ...(addedBy ? [`employee:${addedBy}` as const] : [])], contactId: contact.id, recordedCall: i.outcome !== "no_answer", actorId: caller.id, at: s.at, detail: i.note ?? null,

@@ -261,7 +261,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
       evidence: [
         emailEvidence(v.mailbox, opened, `${v.person} asked for the change by email`, id(`ct_${v.id}_email`)),
         emailEvidence(v.mailbox, opened, "Attached bank letter", id(`ct_${v.id}_email`), "attachment"),
-        ...(o.open ? [] : [call({ contactId: `ct_${v.id}_phone`, number: v.phone, caller: "per_luis", when: callAt, result: "confirmed", label: `Luis Ferreira called ${v.person} on the contract number: yes`, detail: `${v.person} read back the last four digits, ${o.last4}.` })]),
+        ...(o.open ? [] : [call({ contactId: `ct_${v.id}_phone`, number: v.phone, caller: "per_luis", when: callAt, result: "confirmed", label: `Luis Ferreira called ${v.person} on the contract number and they said yes`, detail: `${v.person} read back the last four digits, ${o.last4}.` })]),
       ],
     });
     if (o.open) return;
@@ -286,7 +286,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
       id: "case_contact_summit", kind: "contact_change", title: "Summit HVAC adds a billing email", status: "done", opened, closed, vendorId: id(v.id), contactId: ctId, factKey: `${id(v.id)}.contact=${ctId}`, assignee: "per_luis",
       msg: { fromName: v.person, fromAddr: v.mailbox, subject: "New billing address", body: `Hi Luis,\n\nWe hired someone for billing. Please add billing@summithvac.com for questions about invoices.\n\nThanks,\n${v.person}`, read: { kind: "contact_change", vendorName: v.name, newEmail: "billing@summithvac.com", quotes: [{ field: "newEmail", quote: "billing@summithvac.com" }] } },
       plan: { action: "apply_change", why: "Confirmed on the contract number.", by: "planner" }, summary: "Carl Brennan confirmed the new address on the contract number.",
-      evidence: [emailEvidence(v.mailbox, opened, "Carl Brennan asked by email", id("ct_ven_summit_email")), call({ contactId: "ct_ven_summit_phone", number: v.phone, caller: "per_luis", when: plusMin(opened, 60), result: "confirmed", label: "Luis Ferreira called Carl Brennan on the contract number: yes" })],
+      evidence: [emailEvidence(v.mailbox, opened, "Carl Brennan asked by email", id("ct_ven_summit_email")), call({ contactId: "ct_ven_summit_phone", number: v.phone, caller: "per_luis", when: plusMin(opened, 60), result: "confirmed", label: "Luis Ferreira called Carl Brennan on the contract number and they said yes" })],
     });
     log(closed, id("case_contact_summit"), "code", "applied", "New contact details for Summit HVAC are now on file");
     rows.facts.push({ id: `${ctId}_fact`, workspaceId: ws, key: `${id(v.id)}.contact`, value: ctId, state: "active", evidenceIds, dependsOn: [], caseId: id("case_contact_summit"), validFrom: closed, validTo: null });
@@ -330,7 +330,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
       summary: o.open ? "The papers look fine, but they all came from one mailbox. Rosa found their number in the state license list. Someone needs to call it." : "Rejected. We called the number in the state license list. The real company had never heard of this request.",
       evidence: [
         emailEvidence(o.mailbox, opened, `${o.person} asked by email`, null), emailEvidence(o.mailbox, opened, "Attached tax form and insurance papers", null, "attachment"),
-        ...(o.open ? [] : [call({ contactId: ct, number: o.realPhone, caller: "per_luis", when: plusMin(opened, 180), result: "denied", label: `Luis Ferreira called ${o.name} on the license list number: no`, detail: "The office manager said nobody there had written to us." })]),
+        ...(o.open ? [] : [call({ contactId: ct, number: o.realPhone, caller: "per_luis", when: plusMin(opened, 180), result: "denied", label: `Luis Ferreira called ${o.name} on the license list number and they said no`, detail: "The office manager said nobody there had written to us." })]),
       ],
     });
     log(plusMin(opened, 90), id(o.caseId), id("per_rosa"), "contact_found", `Found a phone number for ${o.name} in the state license list`, { contactId: id(ct) });
@@ -349,7 +349,7 @@ export function buildCompany(ws: string, opts: { name?: string; mode?: "demo" | 
       summary: o.open ? `This came from an address we have never seen. Call ${p.name} on the number in the hiring file.` : `${p.name} confirmed the change on the number in the hiring file.`,
       evidence: [
         emailEvidence(o.from, opened, `An email in ${p.name}'s name asked for the change`, known ? id(`ct_${p.id}_email`) : null),
-        ...(o.open ? [] : [call({ contactId: `ct_${p.id}_phone`, number: p.phone, caller: "per_priya", when: plusMin(opened, 40), result: "confirmed", label: `Priya Nair called ${p.name} on the hiring file number: yes` })]),
+        ...(o.open ? [] : [call({ contactId: `ct_${p.id}_phone`, number: p.phone, caller: "per_priya", when: plusMin(opened, 40), result: "confirmed", label: `Priya Nair called ${p.name} on the hiring file number and they said yes` })]),
       ],
     });
     if (o.open) return;

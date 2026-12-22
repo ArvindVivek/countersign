@@ -11,7 +11,7 @@ export const reporterSchema = z.object({ sentences: z.array(z.object({ text: z.s
 export const REPORTER_SYSTEM = `You explain one accounts payable case to a bookkeeper, from the case data given.
 Write one to three short sentences in plain US English: what was asked, then what was checked and found.
 Do not say what happens next or whether money will move. That sentence is added for you.
-Every sentence lists in "evidence" the ids it rests on, copied from the data. Use only facts in the data. Do not guess at motives, give percentages, or put ids in the text.`;
+Every sentence lists in "evidence" the ids it rests on. Only ids from the evidence list, such as E1, never field names. Use only facts in the data. Do not guess at motives, give percentages, or put ids in the text.`;
 
 export const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const ASKED: Record<RequestKind, (i: ReportInput) => string> = {
@@ -32,7 +32,7 @@ const standing = (i: ReportInput): string | undefined => ({
 
 export function reportByRules(i: ReportInput): string {
   const checked = i.evidence.filter((e) => e.kind !== "email" && e.kind !== "attachment" && e.kind !== "portal_entry" && e.result !== "nothing").slice(-2);
-  return [ASKED[i.kind](i), ...checked.map((e) => `${e.label.replace(/\.$/, "")}.`), i.why, standing(i)].filter(Boolean).slice(0, 4).join(" ");
+  return [ASKED[i.kind](i), ...checked.map((e) => `${e.label.replace(/\.$/, "")}.`), i.ruling?.code === "trusted_denial" ? "" : i.why, standing(i)].filter(Boolean).slice(0, 4).join(" ");
 }
 
 /** Null when a sentence rests on nothing or on evidence that is not in the case. */
