@@ -20,6 +20,14 @@ describe("limits that hold across servers", () => {
     expect(await mayAskModel("ws_a")).toBe(false);
     expect(await mayAskModel("ws_b")).toBe(true);
   });
+  it("counts a call that failed, but not a reading by plain code", async () => {
+    await company("ws_c");
+    const d = await db(), rows = (model: string, from: number) => Array.from({ length: MODEL_LIMITS.perWorkspaceHour }, (_, n) => ({ ...call("ws_c", from + n), mode: "rules" as const, model }));
+    await d.insert(t.modelCalls).values(rows("rules", 0));
+    expect(await mayAskModel("ws_c")).toBe(true);
+    await d.insert(t.modelCalls).values(rows("m", 1000));
+    expect(await mayAskModel("ws_c")).toBe(false);
+  });
   it("does not count the attack lab's companies", async () => {
     const before = await startedLastHour();
     await company("ws_a_lab_12345678");

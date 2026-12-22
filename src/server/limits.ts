@@ -1,4 +1,4 @@
-import { and, count, eq, gt, inArray, like, lt, not } from "drizzle-orm";
+import { and, count, eq, gt, inArray, like, lt, ne, not } from "drizzle-orm";
 import { db } from "@/db/client";
 import * as t from "@/db/schema";
 
@@ -11,7 +11,7 @@ const since = (ms: number) => new Date(Date.now() - ms).toISOString();
  */
 export const MODEL_LIMITS = { perWorkspaceHour: 60, everyoneDay: 3000 };
 export async function mayAskModel(ws: string): Promise<boolean> {
-  const d = await db(), live = eq(t.modelCalls.mode, "live");
+  const d = await db(), live = and(ne(t.modelCalls.mode, "recorded"), ne(t.modelCalls.model, "rules")); // failed calls count too
   const [[mine], [all]] = await Promise.all([
     d.select({ n: count() }).from(t.modelCalls).where(and(live, eq(t.modelCalls.workspaceId, ws), gt(t.modelCalls.at, since(HOUR)))),
     d.select({ n: count() }).from(t.modelCalls).where(and(live, gt(t.modelCalls.at, since(DAY)))),

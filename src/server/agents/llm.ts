@@ -46,7 +46,7 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
   const file = fixturePath(i.agent, i.system, i.user, model);
   const started = performance.now();
   let reply: Reply | null = null;
-  let mode: CallMode = "rules";
+  let mode: CallMode = "rules", asked = false;
 
   // "live" always asks the model. "auto" asks only for text it has no saved answer to, so the guided story costs nothing to replay.
   const setting = process.env.LLM_MODE;
@@ -56,6 +56,7 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
   }
   if (!reply && (setting === "live" || setting === "auto") && (await mayAskModel(i.workspaceId))) {
     for (let n = 0; n < ATTEMPTS && !reply && process.env.ADAPTION_API_KEY; n++) {
+      asked = true;
       try { reply = await callLive(i as CompleteInput<unknown>, model); mode = "live"; }
       catch (e) { console.error(`[${i.agent}] model call ${n + 1} of ${ATTEMPTS} failed:`, e instanceof Error ? e.message.slice(0, 300) : e); }
     }
@@ -67,7 +68,7 @@ export async function complete<T>(i: CompleteInput<T>): Promise<{ output: T; mod
 
   const output = reply ? i.schema.parse(reply.output) : await i.rules();
   await (await db()).insert(modelCalls).values({
-    id: newId("mc"), workspaceId: i.workspaceId, caseId: i.caseId ?? null, agent: i.agent, model: mode === "rules" ? "rules" : model, mode,
+    id: newId("mc"), workspaceId: i.workspaceId, caseId: i.caseId ?? null, agent: i.agent, model: mode === "rules" && !asked ? "rules" : model, mode, // A failed call keeps the model's name, so it still counts against the limits.
     inputTokens: reply?.inputTokens ?? 0, outputTokens: reply?.outputTokens ?? 0, ms: Math.round(performance.now() - started),
   });
   return { output, mode };
