@@ -8,22 +8,23 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems, "errors in the browser console").toEqual([]));
 
+const guide = (page: Page) => page.getByRole("complementary", { name: "Guide" });
 async function open(page: Page) {
   await page.goto("/start");
   await page.getByRole("button", { name: "Open the practice company" }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 40_000 });
-  await expect(page.getByRole("button", { name: "Open the mail" })).toBeVisible();
+  await expect(guide(page).getByText("Step 1 of 14")).toBeVisible();
 }
-/** Anything the agents do takes the whole screen. Skipping ends the show, never the work. */
-async function skip(page: Page) {
-  const stage = page.getByRole("dialog");
-  await stage.getByRole("button", { name: /Skip|Close/ }).click();
-  await expect(stage).toBeHidden({ timeout: 60_000 });
+/** Presses the guide's main button and waits until it has moved on to the stop with this title. */
+async function step(page: Page, cta: string, title: string) {
+  await guide(page).getByRole("button", { name: cta, exact: true }).click();
+  await expect(guide(page).getByRole("heading", { name: title })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-tour-on]"), `the part "${title}" talks about has a frame`).toHaveCount(1);
 }
-async function step(page: Page, cta: string) {
-  await page.getByRole("complementary", { name: "Guided story" }).getByRole("button", { name: cta }).click();
-  await skip(page);
-}
+const toProof = async (page: Page) => {
+  await step(page, "Receive the morning mail", "A proven bill only needs your OK");
+  await step(page, "Receive a suspicious bill", "Who could have faked this?");
+};
 
 test("the landing page leads into the app", async ({ page }) => {
   await page.goto("/");
@@ -41,26 +42,51 @@ test("the landing page runs the real rule: one party fails, two succeed", async 
   await expect(page.getByText("You got it.")).toBeVisible();
 });
 
-test("the guided story runs from a normal morning to a full recovery", async ({ page }) => {
+test("the guide walks through every feature on its real page, from the first mail to a full recovery", async ({ page }) => {
   await open(page);
   const main = page.getByRole("main");
-  await step(page, "Open the mail");
+  await step(page, "Receive the morning mail", "A proven bill only needs your OK");
   await expect(main.getByText("Pioneer Crane").first()).toBeVisible();
-  await step(page, "Look back");
-  await step(page, "Receive the bill");
+  await step(page, "Receive a suspicious bill", "Who could have faked this?");
   await expect(main.getByRole("heading", { name: "Harbor Paving wants a new bank account" })).toBeVisible();
-  await step(page, "Call Kyle");
+  await step(page, "Call the number in the email", "Calling the sender proves nothing");
+  await main.getByRole("tab", { name: "Proof" }).click();
   await main.getByRole("tabpanel", { name: "Proof" }).getByText("Every item in full").click();
   await expect(main.getByText("Does not count. Came through a contact we never confirmed").first()).toBeVisible();
-  await step(page, "Call Dana");
+  await step(page, "Call the number in the contract", "A number we already trusted settles it");
   await expect(main.getByText("Contradicted").filter({ visible: true }).first()).toBeVisible();
-  await step(page, "Let it try");
+  await step(page, "Next", "Follow the money");
+  await step(page, "Next", "What we know about each vendor");
+  await step(page, "Next", "Four agents do the checking");
+  await step(page, "Next", "One rule decides, and it isn’t AI");
+  await step(page, "Next", "Attack it yourself");
+  await step(page, "Run three attacks", "Every refused call is listed");
   await expect(page.getByRole("link", { name: /Blocked calls/ })).toContainText("3");
-  await step(page, "Switch it off");
-  await step(page, "Start recovery");
-  await expect(page.getByRole("complementary", { name: "Guided story" }).getByText("That is the whole story.")).toBeVisible();
-  await page.goto("/app/payments");
+  await step(page, "Pay one bill without the rule", "Without the rule, the money is gone");
+  await expect(page.getByText("Two-party rule is off"), "the rule is never left off").toHaveCount(0);
+  await step(page, "Report the money missing", "Get it back");
   await expect(main.getByText("$61,900.00").first()).toBeVisible();
+  await step(page, "Next", "Every step is on record");
+  await guide(page).getByRole("button", { name: "Finish" }).click();
+  await expect(guide(page)).toBeHidden();
+});
+
+test("the guide can be left, reopened and stepped back at any point", async ({ page }) => {
+  await open(page);
+  await toProof(page);
+  await guide(page).getByRole("button", { name: "Back" }).click();
+  await expect(guide(page).getByText("Step 2 of 14")).toBeVisible();
+  await page.getByRole("link", { name: "Payments" }).click();
+  await expect(page).toHaveURL(/payments$/);
+  await guide(page).getByRole("button", { name: "Show me" }).click();
+  await expect(page).toHaveURL(/requests/);
+  await guide(page).getByRole("button", { name: "Close the guide" }).click();
+  await expect(guide(page)).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(guide(page), "it stays closed").toBeHidden();
+  await page.getByRole("button", { name: "Guide", exact: true }).click();
+  await expect(guide(page).getByText("Step 2 of 14")).toBeVisible();
 });
 
 test("staff find a number for a new vendor, and someone else calls it", async ({ page }) => {
@@ -71,7 +97,6 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await page.getByLabel("Subject").fill("New vendor setup");
   await page.getByLabel("Message").fill("We would like to be set up as a vendor. Bluestone Masonry banks at Union Harbor Credit Union, account ending 2946.\n\nCall me at (555) 555-0171\nAlma");
   await page.getByRole("button", { name: "Send the email" }).click();
-  await skip(page);
   await page.getByRole("button", { name: "Add a number to call" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Phone number").fill("(555) 555-0171");
@@ -88,28 +113,26 @@ test("staff find a number for a new vendor, and someone else calls it", async ({
   await page.getByRole("dialog").getByText("Yes, it was us").click();
   await page.getByRole("dialog").getByRole("checkbox").check();
   await page.getByRole("dialog").getByRole("button", { name: "Start the call" }).click();
-  await skip(page);
   await expect(page.getByRole("main").getByText("Proven").filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a call plays with its words, and the request keeps the transcript", async ({ page }) => {
   await open(page);
-  for (const cta of ["Open the mail", "Look back", "Receive the bill"]) await step(page, cta);
-  await page.getByRole("complementary", { name: "Guided story" }).getByRole("button", { name: "Call Kyle" }).click();
-  const stage = page.getByRole("dialog");
-  await expect(stage.getByText("Did you ask us to pay you at a new bank?")).toBeVisible({ timeout: 40_000 });
-  await expect(stage.getByText("Yes, that is our new account.")).toBeVisible();
-  await skip(page);
-  await page.getByRole("tab", { name: "Call", exact: true }).click();
-  await expect(page.getByRole("main").getByText("They said yes, but it doesn’t count")).toBeVisible();
+  await toProof(page);
+  await step(page, "Call the number in the email", "Calling the sender proves nothing");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Did you ask us to pay you at a new bank?")).toBeVisible();
+  await expect(main.getByText("Yes, that is our new account.")).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByText("They said yes, but it doesn’t count")).toBeVisible({ timeout: 20_000 });
 });
 
 test("the demo can be started over", async ({ page }) => {
   await open(page);
-  await step(page, "Open the mail");
-  await page.getByRole("button", { name: "Restart" }).click();
+  await step(page, "Receive the morning mail", "A proven bill only needs your OK");
+  await guide(page).getByRole("button", { name: "All steps" }).click();
+  await page.getByRole("menuitem", { name: "Restart the demo" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Start over" }).click();
-  await expect(page.getByRole("button", { name: "Open the mail" })).toBeVisible({ timeout: 40_000 });
+  await expect(guide(page).getByRole("button", { name: "Receive the morning mail" })).toBeVisible({ timeout: 40_000 });
 });
 
 test("all twelve attacks are stopped", async ({ page }) => {
