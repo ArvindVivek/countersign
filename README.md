@@ -2,6 +2,8 @@
 
 When an email asks your company to pay a bill or to send a vendor's money to a new bank account, Countersign works out who could have faked the proof before anything is paid. If one person could have made all of it up, the money waits until someone calls a phone number you already trusted.
 
+**[Watch the 3-minute demo on YouTube](https://youtu.be/mKgkiFK7h5w)**
+
 **Live demo: https://countersign-hq.vercel.app** (no sign-up). The construction company in it is made up, its vendors are made up, the phone calls are simulated, and bank payments use Stripe test mode or a practice bank, so no real money can move.
 
 ![A request to change Harbor Paving's bank account. Three things agree, and none of them count, because all of them came through a contact nobody confirmed.](docs/images/not-proven.png)
